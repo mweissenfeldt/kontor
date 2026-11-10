@@ -72,6 +72,7 @@ class DeadlineKind(StrEnum):
     EXPIRY = "expiry"
     PRICE_GUARANTEE_END = "price_guarantee_end"
     PREMIUM_ADJUSTMENT = "premium_adjustment"
+    FOLLOW_UP = "follow_up"  # Wiedervorlage aus einer Entscheidung
 
 
 class DeadlineStatus(StrEnum):
@@ -232,6 +233,27 @@ class PricePeriod(IdMixin, TimestampMixin, Base):
     last_checked_at: Mapped[date | None] = mapped_column(Date)
 
 
+class SyncKind(StrEnum):
+    CALDAV_DEADLINE = "caldav_deadline"  # create/update/close the Radicale task of a deadline
+    CALDAV_DELETE = "caldav_delete"  # remove a Radicale task (ref = CalDAV UID)
+    PAPERLESS_TASK = "paperless_task"  # wait for Paperless to consume an upload
+
+
+class SyncJob(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    """Outbox for calls to neighbouring services, retried until they succeed."""
+
+    __tablename__ = "sync_job"
+
+    kind: Mapped[SyncKind] = mapped_column(str_enum(SyncKind))
+    ref: Mapped[str] = mapped_column(String(255), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class Deadline(IdMixin, TimestampMixin, Base):
     __tablename__ = "deadline"
 
@@ -270,9 +292,15 @@ class Document(IdMixin, TimestampMixin, Base):
     contract_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("contract.id", ondelete="CASCADE"), index=True
     )
-    paperless_id: Mapped[int] = mapped_column(Integer, index=True)
+    # Set once Paperless has consumed the upload; until then only the task id is known.
+    paperless_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    paperless_task_id: Mapped[str | None] = mapped_column(String(64))
+    title: Mapped[str | None] = mapped_column(String(300))
     role: Mapped[DocumentRole] = mapped_column(str_enum(DocumentRole))
     read_by_ai: Mapped[bool] = mapped_column(Boolean, default=False)
+    uploaded_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL")
+    )
 
 
 class MeterReading(IdMixin, Base):

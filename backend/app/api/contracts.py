@@ -28,6 +28,7 @@ from app.models import (
 )
 from app.models.contracts import ContractStatus, DecisionKind, PartyRole, PriceKind
 from app.services import contracts as svc
+from app.services import sync
 from app.services.access import can_edit, can_view, own_person_ids
 
 router = APIRouter(prefix="/api/contracts", tags=["contracts"])
@@ -376,6 +377,8 @@ def delete_contract(contract_id: uuid.UUID, user: CurrentUser, db: DbSession):
     if user.role != Role.ADMIN:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur Verwalter dürfen löschen")
     svc.audit(db, user.household_id, user.id, "contract", contract.id, svc.snapshot(contract), None)
+    for deadline in contract.deadlines:
+        sync.deadline_removed(db, user.household_id, deadline)
     db.delete(contract)
     db.commit()
 

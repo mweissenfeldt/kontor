@@ -6,7 +6,7 @@ import { post, type Session } from "../api";
 import { Card, PageTitle } from "../components/Layout";
 import { daysPhrase, LIGHT, TrafficLight } from "../components/TrafficLight";
 import { EmptyState } from "../components/ui";
-import { useActivity, useContracts } from "../queries";
+import { useActivity, useContracts, useIntegrationStatus } from "../queries";
 import { AREA_LABELS, type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
 
 const DAY = 86_400_000;
@@ -37,6 +37,8 @@ export function OverviewPage({ session }: { session: Session }) {
     .filter((x): x is { contract: Contract; reason: string } => x.reason !== null);
   const monthly = running.reduce((sum, c) => sum + Number(c.monthly_cost ?? 0), 0);
   const firstName = session.user.name.split(" ")[0];
+  const integrations = useIntegrationStatus();
+  const failedSync = integrations.data?.failed_jobs.length ?? 0;
 
   if (!isPending && contracts.length === 0) {
     return (
@@ -122,6 +124,14 @@ export function OverviewPage({ session }: { session: Session }) {
           description="Hier fehlen Angaben für die Fristberechnung"
           action={<Wrench className="h-5 w-5 text-muted" strokeWidth={1.75} />}
         >
+          {failedSync > 0 && (
+            <p className="mb-3 rounded-[var(--radius-control)] bg-urgent-soft px-3 py-2 text-sm text-urgent">
+              {failedSync} Abgleich{failedSync === 1 ? "" : "e"} mit Radicale oder Paperless
+              {failedSync === 1 ? " hängt" : " hängen"}; Kontor versucht es weiter.
+              {" "}
+              {integrations.data?.failed_jobs[0]?.last_error && `Letzter Fehler: ${integrations.data.failed_jobs[0].last_error}`}
+            </p>
+          )}
           {care.length === 0 ? (
             <p className="text-sm text-muted">Alle Verträge sind vollständig.</p>
           ) : (

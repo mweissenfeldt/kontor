@@ -1,8 +1,33 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-from app.api import auth, catalog, contracts, master_data, planning, users, views, wallos
+from app import worker
+from app.api import (
+    auth,
+    catalog,
+    contracts,
+    documents,
+    integrations,
+    master_data,
+    planning,
+    users,
+    views,
+    wallos,
+)
 
-app = FastAPI(title="Kontor", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop = worker.start()
+    yield
+    if stop:
+        stop.set()
+
+
+app = FastAPI(
+    title="Kontor", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan
+)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(master_data.persons)
@@ -13,6 +38,8 @@ app.include_router(contracts.router)
 app.include_router(wallos.router)
 app.include_router(planning.router)
 app.include_router(views.router)
+app.include_router(documents.router)
+app.include_router(integrations.router)
 
 
 @app.get("/api/health")

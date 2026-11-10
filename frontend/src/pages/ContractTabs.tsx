@@ -76,7 +76,7 @@ export function DecisionBox({ contract }: { contract: Contract }) {
 
   return (
     <section className="mb-6 rounded-[var(--radius-panel)] border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] text-muted">Entscheidung</p>
           {current ? (

@@ -7,6 +7,8 @@ import type {
   ContractType,
   DeadlineItem,
   Decision,
+  DocumentItem,
+  IntegrationStatus,
   HistoryItem,
   HouseholdObject,
   Person,
@@ -66,3 +68,18 @@ export const useActivity = () =>
 
 export const useViews = () =>
   useQuery({ queryKey: ["views"], queryFn: () => api<SavedView[]>("/views") });
+
+export const useDocuments = (contractId: string) =>
+  useQuery({
+    queryKey: ["documents", contractId],
+    queryFn: () => api<DocumentItem[]>(`/contracts/${contractId}/documents`),
+    // While Paperless is still consuming an upload, look again every few seconds.
+    refetchInterval: (query) => (query.state.data?.some((d) => d.pending) ? 5000 : false),
+  });
+
+export const useIntegrationStatus = () =>
+  useQuery({
+    queryKey: ["integration-status"],
+    queryFn: () => api<IntegrationStatus>("/integrations/status"),
+    staleTime: 60_000,
+  });

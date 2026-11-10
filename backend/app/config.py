@@ -18,6 +18,35 @@ class Settings(BaseSettings):
     login_max_failures: int = 5
     login_lock_minutes: int = 15
 
+    # Paperless-ngx: internal URL for the API, public URL for links in the browser.
+    paperless_url: str | None = None
+    paperless_public_url: str | None = None
+    paperless_token: str | None = None
+
+    # Radicale (CalDAV): reminder tasks for deadlines, one collection for Kontor.
+    caldav_url: str | None = None
+    caldav_user: str | None = None
+    caldav_password: str | None = None
+    caldav_collection: str | None = None
+    reminder_days_first: int = 30
+    reminder_days_second: int = 7
+
+    # Bearer token for machine access (n8n) to /api/integrations/*.
+    service_token: str | None = None
+    # Background worker for the sync queue; off in tests and when nothing is configured.
+    worker_enabled: bool = False
+    worker_interval_seconds: int = 300
+
+    @property
+    def paperless_enabled(self) -> bool:
+        return bool(self.paperless_url and self.paperless_token)
+
+    @property
+    def caldav_enabled(self) -> bool:
+        return bool(
+            self.caldav_url and self.caldav_user and self.caldav_password and self.caldav_collection
+        )
+
     @property
     def secure_cookies(self) -> bool:
         return self.origin.startswith("https://")

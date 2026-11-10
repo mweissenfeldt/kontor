@@ -210,7 +210,8 @@ export type DeadlineKind =
   | "inspection"
   | "expiry"
   | "price_guarantee_end"
-  | "premium_adjustment";
+  | "premium_adjustment"
+  | "follow_up";
 
 export const DEADLINE_KIND_LABELS: Record<DeadlineKind, string> = {
   cancellation: "Kündigungsfrist",
@@ -220,6 +221,7 @@ export const DEADLINE_KIND_LABELS: Record<DeadlineKind, string> = {
   expiry: "Ablauf",
   price_guarantee_end: "Ende Preisgarantie",
   premium_adjustment: "Beitragsanpassung",
+  follow_up: "Wiedervorlage",
 };
 
 export interface DeadlineItem {
@@ -283,3 +285,36 @@ export const FIELD_LABELS: Record<string, string> = {
 
 export const formatDateTime = (value: string) =>
   new Date(value).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+
+export type DocumentRole =
+  | "contract"
+  | "policy"
+  | "invoice"
+  | "premium_adjustment"
+  | "cancellation_confirmation";
+
+export const DOCUMENT_ROLE_LABELS: Record<DocumentRole, string> = {
+  contract: "Vertrag",
+  policy: "Police",
+  invoice: "Rechnung",
+  premium_adjustment: "Beitragsanpassung",
+  cancellation_confirmation: "Kündigungsbestätigung",
+};
+
+export interface DocumentItem {
+  id: string;
+  title: string | null;
+  role: DocumentRole;
+  paperless_id: number | null;
+  pending: boolean;
+  paperless_url: string | null;
+  error: string | null;
+}
+
+export interface IntegrationStatus {
+  paperless: boolean;
+  caldav: boolean;
+  paperless_public_url: string | null;
+  open_jobs: number;
+  failed_jobs: { kind: string; ref: string; attempts: number; last_error: string | null }[];
+}

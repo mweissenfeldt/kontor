@@ -12,11 +12,18 @@ from app.api.deps import CurrentUser, DbSession
 from app.models import AuditLog, Contract, Deadline, Decision, User
 from app.models.contracts import DeadlineKind, DeadlineStatus, DecisionKind
 from app.services import contracts as svc
+from app.services import sync
 from app.services.access import can_edit, can_view
 
 router = APIRouter(prefix="/api", tags=["planning"])
 
 ACTIVITY_WINDOW_DAYS = 30
+
+DECISION_TEXT = {
+    DecisionKind.KEEP: "Entscheidung: behalten",
+    DecisionKind.CANCEL: "Entscheidung: kündigen",
+    DecisionKind.LATER: "Entscheidung: später",
+}
 
 
 # --- schemas ---------------------------------------------------------------------
@@ -141,6 +148,24 @@ def add_decision(contract_id: uuid.UUID, data: DecisionIn, user: CurrentUser, db
         {"decision": None},
         {"decision": data.decision.value},
     )
+    # A follow-up date becomes a deadline (and thus a reminder); older ones are superseded.
+    for previous in contract.deadlines:
+        if previous.kind == DeadlineKind.FOLLOW_UP and previous.status == DeadlineStatus.OPEN:
+            previous.status = DeadlineStatus.DISMISSED
+            sync.deadline_changed(db, contract, previous)
+    if data.follow_up_on:
+        follow_up = Deadline(
+            contract_id=contract.id,
+            kind=DeadlineKind.FOLLOW_UP,
+            due_date=data.follow_up_on,
+            rule=f"{DECISION_TEXT[data.decision]}: {data.note}"
+            if data.note
+            else DECISION_TEXT[data.decision],
+            is_calculated=False,
+        )
+        contract.deadlines.append(follow_up)
+        db.flush()
+        sync.deadline_changed(db, contract, follow_up)
     db.commit()
     return contract_out(contract, ctx, user, object_ids_of(db, [contract.id])[contract.id])
 
@@ -207,6 +232,8 @@ def add_deadline(contract_id: uuid.UUID, data: DeadlineIn, user: CurrentUser, db
         is_calculated=False,
     )
     db.add(deadline)
+    db.flush()
+    sync.deadline_changed(db, contract, deadline)
     db.commit()
     return _deadline_item(deadline, contract, user, ctx)
 
@@ -225,6 +252,7 @@ def update_deadline(deadline_id: uuid.UUID, data: DeadlineUpdate, user: CurrentU
             deadline.due_date = data.due_date
         if data.rule is not None:
             deadline.rule = data.rule
+    sync.deadline_changed(db, contract, deadline)
     db.commit()
     return _deadline_item(deadline, contract, user, ctx)
 
@@ -241,6 +269,7 @@ def delete_deadline(deadline_id: uuid.UUID, user: CurrentUser, db: DbSession):
             status.HTTP_409_CONFLICT,
             "Berechnete Kündigungsfristen ändern sich über Laufzeit und Frist des Vertrags",
         )
+    sync.deadline_removed(db, user.household_id, deadline)
     db.delete(deadline)
     db.commit()
 

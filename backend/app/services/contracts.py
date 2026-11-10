@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.domain import checks, deadlines
 from app.models import AuditLog, CheckRuleRecord, Contract, ContractType, Deadline, PricePeriod
 from app.models.contracts import DeadlineKind, DeadlineStatus, PriceKind
+from app.services import sync
 
 # Price kinds that make up the monthly cost; unit prices need a consumption first.
 _FIXED_KINDS = (PriceKind.PREMIUM, PriceKind.INSTALLMENT, PriceKind.BASE_PRICE)
@@ -122,6 +123,7 @@ def sync_calculated_deadline(db: Session, contract: Contract, today: date) -> No
     )
     if result.last_cancellation_day is None:
         if existing is not None:
+            sync.deadline_removed(db, contract.household_id, existing)
             db.delete(existing)
         return
     if existing is None:
@@ -131,8 +133,12 @@ def sync_calculated_deadline(db: Session, contract: Contract, today: date) -> No
         db.add(existing)
     if existing.due_date != result.last_cancellation_day:
         existing.status = DeadlineStatus.OPEN
+    changed = existing.due_date != result.last_cancellation_day or existing.rule != result.rule
     existing.due_date = result.last_cancellation_day
     existing.rule = result.rule
+    if changed:
+        db.flush()
+        sync.deadline_changed(db, contract, existing)
 
 
 def snapshot(contract: Contract) -> dict[str, object]:

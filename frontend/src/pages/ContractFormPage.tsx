@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, FileText, Info } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Info } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { ApiError, del, post, put, type Session } from "../api";
 import { Checkbox, Select, TextArea, TextInput, toNumber, toText } from "../components/form";
 import { Card, PageTitle } from "../components/Layout";
 import { daysPhrase, TrafficLight } from "../components/TrafficLight";
-import { Button, EmptyState, ErrorText } from "../components/ui";
+import { Button, ErrorText } from "../components/ui";
 import { DeadlinesTab, DecisionBox, HistoryTab, PricesTab } from "./ContractTabs";
+import { DocumentsTab } from "./DocumentsTab";
 import { useContract, useContractTypes, useObjects, usePersons, useProviders } from "../queries";
 import {
   type Contract,
@@ -170,11 +171,7 @@ export function ContractFormPage({ session }: { session: Session }) {
       {contract.data && tab === "prices" && <PricesTab contract={contract.data} />}
       {contract.data && tab === "deadlines" && <DeadlinesTab contract={contract.data} />}
       {contract.data && tab === "history" && <HistoryTab contract={contract.data} />}
-      {contract.data && tab === "documents" && (
-        <EmptyState icon={FileText} title="Dokumente kommen mit der Paperless-Anbindung">
-          Vertragsunterlagen liegen künftig in Paperless und erscheinen hier mit Vorschau.
-        </EmptyState>
-      )}
+      {contract.data && tab === "documents" && <DocumentsTab contract={contract.data} />}
 
 
       {(isNew || tab === "details") && (
