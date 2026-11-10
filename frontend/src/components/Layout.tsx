@@ -1,74 +1,242 @@
 import { useMutation } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import {
+  FileStack,
+  House,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RefreshCw,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 
 import { post, type Session } from "../api";
 import { useSetSession } from "../session";
 
-const NAV = [
-  { to: "/", label: "Übersicht", end: true },
-  { to: "/vertraege", label: "Verträge" },
-  { to: "/stammdaten", label: "Stammdaten" },
-  { to: "/wallos", label: "Wallos-Abgleich" },
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end?: boolean;
+}
+
+const NAV: NavItem[] = [
+  { to: "/", label: "Übersicht", icon: House, end: true },
+  { to: "/vertraege", label: "Verträge", icon: FileStack },
+  { to: "/stammdaten", label: "Personen & Anbieter", icon: Users },
+  { to: "/wallos", label: "Wallos-Import", icon: RefreshCw },
 ];
+
+const COLLAPSED_KEY = "kontor.sidebar.collapsed";
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function Logo({ withName = true }: { withName?: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <img src="/favicon.svg" alt="" className="h-8 w-8 shrink-0" />
+      {withName && <span className="text-[17px] font-semibold tracking-tight">Kontor</span>}
+    </div>
+  );
+}
 
 export function Layout({ session, children }: { session: Session; children: ReactNode }) {
   const setSession = useSetSession();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const logout = useMutation({
     mutationFn: () => post("/auth/logout"),
     onSettled: () => setSession(null),
   });
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+    } catch {
+      /* storage unavailable: keep the state for this visit only */
+    }
+  }, [collapsed]);
+
+  const initials = session.user.name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
-    <div className="min-h-dvh">
-      <header className="border-b border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <img src="/favicon.svg" alt="" className="h-7 w-7" />
-            <span className="font-semibold tracking-tight">Kontor</span>
+    <div className="min-h-dvh md:flex">
+      {/* Sidebar (tablet and desktop) */}
+      <aside
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-200 md:flex ${
+          collapsed ? "w-[76px]" : "w-64"
+        }`}
+      >
+        <div className={`flex h-16 items-center ${collapsed ? "justify-center" : "px-5"}`}>
+          <Logo withName={!collapsed} />
+        </div>
+
+        <nav className="flex-1 space-y-1 px-3 py-2" aria-label="Hauptnavigation">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              title={collapsed ? item.label : undefined}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-[15px] transition-colors ${
+                  collapsed ? "justify-center" : ""
+                } ${
+                  isActive
+                    ? "bg-accent-soft font-medium text-accent-ink"
+                    : "text-muted hover:bg-canvas hover:text-ink"
+                }`
+              }
+            >
+              <item.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+              {!collapsed && <span>{item.label}</span>}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="border-t border-line p-3">
+          <div className={`flex items-center gap-3 px-2 py-2 ${collapsed ? "justify-center" : ""}`}>
+            <span
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-white"
+              title={session.user.name}
+            >
+              {initials}
+            </span>
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{session.user.name}</p>
+                <p className="truncate text-xs text-muted">{session.user.email}</p>
+              </div>
+            )}
           </div>
-          <nav className="order-last flex w-full gap-4 overflow-x-auto text-sm sm:order-none sm:w-auto">
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `whitespace-nowrap border-b-2 pb-0.5 ${
-                    isActive ? "border-brass font-medium" : "border-transparent text-ink-soft"
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-4 text-sm">
-            <span className="hidden text-ink-soft md:inline">{session.user.name}</span>
-            <button className="underline underline-offset-2" onClick={() => logout.mutate()}>
-              Abmelden
+          <div className={`mt-1 flex gap-1 ${collapsed ? "flex-col items-center" : ""}`}>
+            <button
+              onClick={() => logout.mutate()}
+              title="Abmelden"
+              className={`flex items-center gap-2 rounded-[var(--radius-control)] px-3 py-2 text-sm text-muted hover:bg-canvas hover:text-ink ${
+                collapsed ? "" : "flex-1"
+              }`}
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.75} />
+              {!collapsed && "Abmelden"}
+            </button>
+            <button
+              onClick={() => setCollapsed((c) => !c)}
+              title={collapsed ? "Seitenleiste ausklappen" : "Seitenleiste einklappen"}
+              aria-label={collapsed ? "Seitenleiste ausklappen" : "Seitenleiste einklappen"}
+              className="rounded-[var(--radius-control)] px-3 py-2 text-muted hover:bg-canvas hover:text-ink"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} />
+              )}
             </button>
           </div>
         </div>
+      </aside>
+
+      {/* Top bar (phone) */}
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-surface/90 px-4 backdrop-blur md:hidden">
+        <Logo />
+        <button
+          onClick={() => logout.mutate()}
+          className="flex items-center gap-1.5 text-sm text-muted"
+          aria-label="Abmelden"
+        >
+          <LogOut className="h-4 w-4" strokeWidth={1.75} />
+        </button>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+
+      <main className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-10 md:pt-10 md:pb-12">
+        <div className="mx-auto max-w-6xl">{children}</div>
+      </main>
+
+      {/* Bottom navigation (phone) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        aria-label="Hauptnavigation"
+      >
+        {NAV.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 py-2.5 text-[11px] ${
+                isActive ? "font-medium text-accent-ink" : "text-muted"
+              }`
+            }
+          >
+            <item.icon className="h-5 w-5" strokeWidth={1.75} />
+            {item.label.split(" ")[0]}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }
 
-export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function PageTitle({
+  children,
+  description,
+  action,
+}: {
+  children: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold">{children}</h1>
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight md:text-[32px]">
+          {children}
+        </h1>
+        {description && <p className="mt-1.5 max-w-2xl text-[15px] text-muted">{description}</p>}
+      </div>
       {action}
     </div>
   );
 }
 
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Card({
+  title,
+  description,
+  action,
+  children,
+  className = "",
+}: {
+  title?: string;
+  description?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <section className="rounded-xl border border-line bg-white p-5">
-      {title && <h2 className="mb-4 font-semibold">{title}</h2>}
+    <section
+      className={`min-w-0 rounded-[var(--radius-panel)] border border-line bg-surface p-5 md:p-6 ${className}`}
+    >
+      {(title || action) && (
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            {title && <h2 className="text-[17px] font-semibold tracking-tight">{title}</h2>}
+            {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+          </div>
+          {action}
+        </div>
+      )}
       {children}
     </section>
   );

@@ -28,16 +28,15 @@ export function TwoFactorPage({ session }: { session: Session }) {
   }
 
   return (
-    <AuthCard title="Zweiter Faktor">
-      <p className="mb-5 text-sm text-ink-soft">Angemeldet als {session.user.email}</p>
+    <AuthCard title="Anmeldung bestätigen" description={`Angemeldet als ${session.user.email}`}>
       <ErrorText error={passkey.error ?? verify.error} />
 
       {session.passkey_count > 0 && (
         <>
-          <Button onClick={() => passkey.mutate()} disabled={passkey.isPending}>
+          <Button block onClick={() => passkey.mutate()} disabled={passkey.isPending}>
             Mit Passkey bestätigen
           </Button>
-          <div className="my-5 flex items-center gap-3 text-xs text-ink-soft">
+          <div className="my-5 flex items-center gap-3 text-xs text-muted">
             <span className="h-px flex-1 bg-line" /> oder <span className="h-px flex-1 bg-line" />
           </div>
         </>
@@ -53,7 +52,7 @@ export function TwoFactorPage({ session }: { session: Session }) {
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
-          <Button type="submit" variant={session.passkey_count > 0 ? "secondary" : "primary"}>
+          <Button block type="submit" variant={session.passkey_count > 0 ? "secondary" : "primary"}>
             Bestätigen
           </Button>
         </form>

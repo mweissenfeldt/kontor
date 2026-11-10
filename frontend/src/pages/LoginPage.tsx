@@ -20,7 +20,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthCard title="Anmelden">
+    <AuthCard title="Anmelden" description="Mit E-Mail und Passwort, danach mit Passkey oder Code bestätigen.">
       <form onSubmit={submit}>
         <ErrorText error={login.error} />
         <Field
@@ -39,8 +39,8 @@ export function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Button type="submit" disabled={login.isPending}>
-          {login.isPending ? "Prüfe …" : "Weiter"}
+        <Button block type="submit" disabled={login.isPending}>
+          {login.isPending ? "Prüft …" : "Weiter"}
         </Button>
       </form>
     </AuthCard>

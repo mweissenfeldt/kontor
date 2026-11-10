@@ -146,6 +146,7 @@ export interface Contract extends ContractInput {
     cancelled: boolean;
   };
   hints: string[];
+  field_sources: Record<string, string>;
   can_edit: boolean;
 }
 

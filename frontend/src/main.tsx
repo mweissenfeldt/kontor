@@ -28,7 +28,7 @@ function App() {
   return (
     <Layout session={session}>
       <Routes>
-        <Route path="/" element={<OverviewPage />} />
+        <Route path="/" element={<OverviewPage session={session} />} />
         <Route
           path="/vertraege"
           element={<ContractsPage canCreate={session.user.role !== "restricted"} />}

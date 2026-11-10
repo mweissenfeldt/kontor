@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 const control =
-  "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brass focus:ring-2 focus:ring-brass-soft disabled:bg-paper";
+  "w-full rounded-[var(--radius-control)] border border-line bg-surface px-3 py-2 text-[15px] outline-none transition-colors focus:border-accent focus:ring-4 focus:ring-accent-soft disabled:bg-canvas disabled:text-muted";
 
 interface BaseProps {
   label: string;
@@ -13,10 +13,10 @@ interface BaseProps {
 function Wrap({ label, error, hint, className = "", children }: BaseProps & { children: ReactNode }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1 block text-xs font-medium text-ink-soft">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-muted">{label}</span>
       {children}
-      {hint && !error && <span className="mt-1 block text-xs text-ink-soft">{hint}</span>}
-      {error && <span className="mt-1 block text-xs text-red-700">{error}</span>}
+      {hint && !error && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+      {error && <span className="mt-1 block text-xs text-urgent">{error}</span>}
     </label>
   );
 }
@@ -27,6 +27,7 @@ export function TextInput({
   type = "text",
   disabled,
   required,
+  placeholder,
   ...base
 }: BaseProps & {
   value: string | number | null | undefined;
@@ -34,6 +35,7 @@ export function TextInput({
   type?: string;
   disabled?: boolean;
   required?: boolean;
+  placeholder?: string;
 }) {
   return (
     <Wrap {...base}>
@@ -43,6 +45,7 @@ export function TextInput({
         value={value ?? ""}
         disabled={disabled}
         required={required}
+        placeholder={placeholder}
         step={type === "number" ? "any" : undefined}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -67,7 +70,11 @@ export function Select({
   return (
     <Wrap {...base}>
       <select
-        className={control}
+        className={`${control} appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9`}
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
+        }}
         value={value ?? ""}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value || null)}
@@ -111,15 +118,16 @@ export function Checkbox({
   onChange,
   disabled,
 }: {
-  label: string;
+  label: ReactNode;
   checked: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex cursor-pointer items-center gap-2.5 text-[15px]">
       <input
         type="checkbox"
+        className="h-[18px] w-[18px] rounded accent-[var(--color-accent)]"
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}

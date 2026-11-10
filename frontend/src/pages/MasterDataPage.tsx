@@ -62,14 +62,16 @@ export function MasterDataPage({ session }: { session: Session }) {
 
   return (
     <>
-      <PageTitle>Stammdaten</PageTitle>
+      <PageTitle description="Wer Verträge hat, mit wem sie bestehen und worauf sie sich beziehen.">Personen & Anbieter</PageTitle>
       <div className="mb-4 flex gap-2">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded-lg px-3 py-1.5 text-sm ${
-              tab === t.id ? "bg-ink text-white" : "border border-line bg-white"
+            className={`rounded-full px-3.5 py-1.5 text-sm transition-colors ${
+              tab === t.id
+                ? "bg-ink text-white"
+                : "border border-line bg-surface text-muted hover:text-ink"
             }`}
           >
             {t.label}
@@ -117,14 +119,14 @@ function ItemList({
     <>
       <Card>
         {items.length === 0 ? (
-          <p className="text-sm text-ink-soft">Noch keine Einträge.</p>
+          <p className="text-sm text-muted">Noch keine Einträge.</p>
         ) : (
           <ul className="divide-y divide-line">
             {items.map((item) => (
               <li key={item.id} className="flex items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{item.name ?? item.label}</p>
-                  <p className="truncate text-xs text-ink-soft">
+                  <p className="truncate text-xs text-muted">
                     {describe(item).filter(Boolean).join(" · ")}
                   </p>
                 </div>
@@ -135,7 +137,7 @@ function ItemList({
                 )}
                 {isAdmin && (
                   <button
-                    className="text-xs text-red-700 underline"
+                    className="text-xs text-urgent underline"
                     onClick={() => {
                       if (confirm("Eintrag löschen?")) remove.mutate(item.id);
                     }}
@@ -211,7 +213,7 @@ function ItemForm({ tab, item, onDone }: { tab: Tab; item: Item | null; onDone: 
           ),
         )}
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={save.isPending}>
+          <Button type="submit" block disabled={save.isPending}>
             Speichern
           </Button>
           {item && (

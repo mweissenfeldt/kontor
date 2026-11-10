@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { AlertTriangle, ArrowLeft, Info } from "lucide-react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { ApiError, del, post, put, type Session } from "../api";
 import { Checkbox, Select, TextArea, TextInput, toNumber, toText } from "../components/form";
 import { Card, PageTitle } from "../components/Layout";
-import { TrafficLight } from "../components/TrafficLight";
+import { daysPhrase, TrafficLight } from "../components/TrafficLight";
 import { Button, ErrorText } from "../components/ui";
 import { useContract, useContractTypes, useObjects, usePersons, useProviders } from "../queries";
 import {
@@ -120,7 +121,25 @@ export function ContractFormPage({ session }: { session: Session }) {
 
   return (
     <>
-      <PageTitle>{isNew ? "Neuer Vertrag" : form.title || "Vertrag"}</PageTitle>
+      <Link
+        to="/vertraege"
+        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"
+      >
+        <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+        Verträge
+      </Link>
+      <PageTitle
+        description={
+          contract.data
+            ? [contract.data.provider_name, contract.data.contract_type_name, contract.data.holder_name]
+                .filter(Boolean)
+                .join(", ") || undefined
+            : "Pflichtfeld ist nur die Bezeichnung. Mit Beginn und Kündigungsfrist berechnet Kontor den Kündigungstag."
+        }
+        action={contract.data && <TrafficLight light={contract.data.deadline.traffic_light} withLabel />}
+      >
+        {isNew ? "Neuer Vertrag" : form.title || "Vertrag"}
+      </PageTitle>
       {contract.data && <Summary contract={contract.data} />}
 
       <form onSubmit={submit} className="space-y-4">
@@ -148,7 +167,7 @@ export function ContractFormPage({ session }: { session: Session }) {
                 onChange={(v) => set("provider_id", v)}
                 empty="– auswählen –"
                 options={options(providers.data, (p) => p.name)}
-                hint="Neue Anbieter unter Stammdaten anlegen"
+                hint="Neue Anbieter unter „Personen & Anbieter“ anlegen"
               />
               <Select
                 label="Vertragsnehmer"
@@ -183,7 +202,17 @@ export function ContractFormPage({ session }: { session: Session }) {
             </div>
           </Card>
 
-          <Card title="Laufzeit und Kündigung">
+          <Card
+            title="Laufzeit und Kündigung"
+            description="Daraus berechnet Kontor den letzten Kündigungstag."
+          >
+            {Object.values(contract.data?.field_sources ?? {}).includes("type_default") && (
+              <p className="mb-5 flex items-start gap-2 rounded-[var(--radius-control)] bg-accent-soft px-3.5 py-2.5 text-sm text-accent-ink">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+                Laufzeit und Frist sind Vorschläge der Vertragsart. Bitte mit den Vertragsunterlagen
+                abgleichen und den Vertragsbeginn eintragen.
+              </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-3">
               <TextInput
                 label="Beginn"
@@ -293,16 +322,16 @@ export function ContractFormPage({ session }: { session: Session }) {
         </fieldset>
 
         {!readOnly && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" className="sm:w-auto sm:px-8" disabled={save.isPending}>
-              {save.isPending ? "Speichere …" : "Speichern"}
+          <div className="sticky bottom-20 z-10 flex flex-wrap items-center gap-3 rounded-[var(--radius-panel)] border border-line bg-surface/95 px-4 py-3 shadow-[0_8px_24px_-12px_rgba(22,35,43,0.25)] backdrop-blur md:bottom-4">
+            <Button type="submit" className="px-6" disabled={save.isPending}>
+              {save.isPending ? "Speichert …" : isNew ? "Vertrag anlegen" : "Änderungen speichern"}
             </Button>
-            {save.isSuccess && <span className="text-sm text-emerald-700">Gespeichert.</span>}
+            {save.isSuccess && <span className="text-sm text-ok">Gespeichert</span>}
             {!isNew && session.user.role === "admin" && (
               <Button
                 type="button"
-                variant="link"
-                className="ml-auto text-red-700"
+                variant="danger"
+                className="ml-auto"
                 onClick={() => {
                   if (confirm("Vertrag endgültig löschen?")) remove.mutate();
                 }}
@@ -360,42 +389,55 @@ function CustomField({
 
 function Summary({ contract }: { contract: Contract }) {
   const d = contract.deadline;
+  const next = d.cancelled
+    ? "Kündigungsbestätigung prüfen und in Paperless ablegen."
+    : d.last_cancellation_day && contract.cost_of_inaction
+      ? `Entscheiden, ob der Vertrag bleibt. Ohne Kündigung kostet die nächste Verlängerung ${formatMoney(contract.cost_of_inaction)}.`
+      : d.last_cancellation_day
+        ? "Preis erfassen, dann zeigt Kontor die Kosten einer Verlängerung."
+        : "Vertragsbeginn und Kündigungsfrist eintragen.";
   return (
-    <div className="mb-4 grid gap-4 md:grid-cols-3">
-      <Card>
-        <p className="text-xs text-ink-soft">Kosten</p>
-        <p className="text-xl font-semibold tabular-nums">{formatMoney(contract.monthly_cost)}</p>
-        <p className="text-xs text-ink-soft">pro Monat</p>
-      </Card>
-      <Card>
-        <p className="mb-1 text-xs text-ink-soft">Frist</p>
-        <TrafficLight light={d.traffic_light} withLabel />
-        <p className="mt-1 text-sm">
-          {d.cancelled
-            ? `Gekündigt zum ${formatDate(d.term_end)}`
-            : d.last_cancellation_day
-              ? `Kündigen bis ${formatDate(d.last_cancellation_day)} (noch ${d.days_left} Tage), endet dann am ${formatDate(d.term_end)}`
-              : "Beginn und Kündigungsfrist fehlen"}
-        </p>
-        <p className="mt-1 text-xs text-ink-soft">{d.rule}</p>
-      </Card>
-      <Card>
-        <p className="text-xs text-ink-soft">Nächster Schritt</p>
-        <p className="text-sm">
-          {d.cancelled
-            ? "Kündigungsbestätigung prüfen"
-            : contract.cost_of_inaction && d.term_end
-              ? `Ohne Kündigung verlängert sich der Vertrag nach dem ${formatDate(d.term_end)}; das sind ${formatMoney(contract.cost_of_inaction)}${contract.renewal_months ? ` für ${contract.renewal_months} Monate` : " pro Monat"}.`
-              : "Preis erfassen, um die Kosten bei Nichthandeln zu sehen."}
-        </p>
-      </Card>
-      {contract.hints.length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm md:col-span-3">
-          {contract.hints.map((h) => (
-            <p key={h}>{h}</p>
-          ))}
+    <div className="mb-6 space-y-3">
+      <section className="grid divide-y divide-line rounded-[var(--radius-panel)] border border-line bg-surface md:grid-cols-[1fr_1.4fr_1.4fr] md:divide-x md:divide-y-0">
+        <div className="p-5">
+          <p className="text-[13px] text-muted">Kosten pro Monat</p>
+          <p className="tabular mt-1 text-[26px] font-semibold tracking-tight">
+            {formatMoney(contract.monthly_cost)}
+          </p>
         </div>
-      )}
+        <div className="p-5">
+          <p className="text-[13px] text-muted">Kündigen bis</p>
+          <p className="mt-1 text-[22px] font-semibold tracking-tight">
+            {d.cancelled
+              ? `gekündigt zum ${formatDate(d.term_end)}`
+              : d.last_cancellation_day
+                ? formatDate(d.last_cancellation_day)
+                : "noch unbekannt"}
+            {d.last_cancellation_day && !d.cancelled && (
+              <span className="ml-2 text-[15px] font-normal text-muted">
+                {daysPhrase(d.days_left)}
+              </span>
+            )}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {d.term_end && !d.cancelled && `Laufzeit endet ${formatDate(d.term_end)}. `}
+            {d.rule}
+          </p>
+        </div>
+        <div className="p-5">
+          <p className="text-[13px] text-muted">Nächster Schritt</p>
+          <p className="mt-1 text-[15px]">{next}</p>
+        </div>
+      </section>
+      {contract.hints.map((h) => (
+        <p
+          key={h}
+          className="flex items-start gap-2 rounded-[var(--radius-control)] bg-soon-soft px-4 py-3 text-sm text-[#7a5206]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+          {h}
+        </p>
+      ))}
     </div>
   );
 }
@@ -440,7 +482,7 @@ function Prices({ contract }: { contract: Contract }) {
                   {contract.can_edit && (
                     <td className="py-2 text-right">
                       <button
-                        className="text-xs text-ink-soft underline"
+                        className="text-xs text-muted underline"
                         onClick={() => remove.mutate(p.id)}
                       >
                         entfernen

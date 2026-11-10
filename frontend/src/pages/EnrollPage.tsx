@@ -42,7 +42,7 @@ export function EnrollPage({ session }: { session: Session }) {
 
   return (
     <AuthCard title="Zweiten Faktor einrichten">
-      <p className="mb-5 text-sm text-ink-soft">
+      <p className="mb-5 text-sm text-muted">
         Hallo {session.user.name}. Kontor schützt jedes Konto mit einem zweiten Faktor. Am
         einfachsten ist ein Passkey mit Face ID oder Touch ID.
       </p>
@@ -50,16 +50,16 @@ export function EnrollPage({ session }: { session: Session }) {
 
       {!totp ? (
         <div className="space-y-3">
-          <Button onClick={() => passkey.mutate()} disabled={passkey.isPending}>
+          <Button block onClick={() => passkey.mutate()} disabled={passkey.isPending}>
             Passkey einrichten
           </Button>
-          <Button variant="secondary" onClick={() => startTotp.mutate()}>
+          <Button block variant="secondary" onClick={() => startTotp.mutate()}>
             Authenticator-App verwenden
           </Button>
         </div>
       ) : (
         <form onSubmit={submit}>
-          <p className="mb-3 text-sm text-ink-soft">
+          <p className="mb-3 text-sm text-muted">
             QR-Code mit der Authenticator-App scannen und den angezeigten Code eingeben.
           </p>
           <div
@@ -74,7 +74,7 @@ export function EnrollPage({ session }: { session: Session }) {
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
-          <Button type="submit" disabled={confirmTotp.isPending}>
+          <Button block type="submit" disabled={confirmTotp.isPending}>
             Bestätigen
           </Button>
         </form>
@@ -96,16 +96,16 @@ function RecoveryCodes({ codes, onConfirm }: { codes: string[]; onConfirm: () =>
   const [saved, setSaved] = useState(false);
   return (
     <AuthCard title="Wiederherstellungscodes">
-      <p className="mb-4 text-sm text-ink-soft">
+      <p className="mb-4 text-sm text-muted">
         Diese Codes werden nur jetzt angezeigt. Jeder funktioniert einmal, falls Passkey oder App
         nicht verfügbar sind. Bitte im Notfallordner ablegen.
       </p>
-      <ol className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-paper p-3 font-mono text-sm">
+      <ol className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-canvas p-3 font-mono text-sm">
         {codes.map((c) => (
           <li key={c}>{c}</li>
         ))}
       </ol>
-      <Button
+      <Button block
         variant="secondary"
         className="mb-4"
         onClick={() => navigator.clipboard.writeText(codes.join("\n"))}
@@ -116,7 +116,7 @@ function RecoveryCodes({ codes, onConfirm }: { codes: string[]; onConfirm: () =>
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
         Ich habe die Codes sicher abgelegt.
       </label>
-      <Button disabled={!saved} onClick={onConfirm}>
+      <Button block disabled={!saved} onClick={onConfirm}>
         Weiter zu Kontor
       </Button>
     </AuthCard>

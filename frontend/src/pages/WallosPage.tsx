@@ -57,7 +57,7 @@ const interval = (months: number) =>
 
 function NewBadge() {
   return (
-    <span className="ml-1 rounded bg-brass-soft px-1.5 py-0.5 text-[10px] font-medium uppercase">
+    <span className="ml-1 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium uppercase">
       neu
     </span>
   );
@@ -136,7 +136,7 @@ export function WallosPage() {
     <>
       <PageTitle>Wallos-Abgleich</PageTitle>
       <Card>
-        <p className="mb-3 text-sm text-ink-soft">
+        <p className="mb-3 text-sm text-muted">
           In Wallos unter Profil den Export als CSV oder JSON herunterladen und hier auswählen.
           Kontor schlägt für jedes Abo Vertragsart, Anbieter, Person, Nummern, Zahlungsweg und
           Preis vor. Du prüfst die Vorschläge und übernimmst sie mit einem Klick; fehlende
@@ -162,12 +162,12 @@ export function WallosPage() {
       </Card>
 
       {results && (
-        <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm">
+        <div className="mt-4 rounded-xl border border-ok/40 bg-ok-soft p-4 text-sm">
           <p className="font-medium">
             {results.filter((r) => r.action === "create").length} Verträge angelegt,{" "}
             {results.filter((r) => r.action === "enrich").length} ergänzt.
           </p>
-          <p className="text-ink-soft">
+          <p className="text-muted">
             Die neuen Verträge stehen in der Übersicht unter „Pflege“, bis der Vertragsbeginn
             eingetragen ist.
           </p>
@@ -198,7 +198,7 @@ export function WallosPage() {
                       onChange={(v) => update(r.index, { provider_name: v })}
                     />
                     {!r.suggestion.provider_exists && choices[r.index]?.provider_name && (
-                      <span className="text-xs text-ink-soft">
+                      <span className="text-xs text-muted">
                         wird angelegt <NewBadge />
                       </span>
                     )}
@@ -210,7 +210,7 @@ export function WallosPage() {
                       onChange={(v) => update(r.index, { person_name: v })}
                     />
                     {!r.suggestion.person_exists && choices[r.index]?.person_name && (
-                      <span className="text-xs text-ink-soft">
+                      <span className="text-xs text-muted">
                         wird angelegt <NewBadge />
                       </span>
                     )}
@@ -229,7 +229,7 @@ export function WallosPage() {
               {captured.map((r) => (
                 <RowCard key={r.index} row={r}>
                   <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <Link to={`/vertraege/${r.contract_id}`} className="text-emerald-700">
+                    <Link to={`/vertraege/${r.contract_id}`} className="text-ok">
                       erfasst als „{r.contract_title}“
                     </Link>
                     {r.can_enrich ? (
@@ -240,7 +240,7 @@ export function WallosPage() {
                         label="leere Felder aus Wallos ergänzen"
                       />
                     ) : (
-                      <span className="text-ink-soft">vollständig</span>
+                      <span className="text-muted">vollständig</span>
                     )}
                   </div>
                 </RowCard>
@@ -248,7 +248,7 @@ export function WallosPage() {
             </Section>
           )}
 
-          <div className="sticky bottom-0 mt-4 flex items-center gap-3 border-t border-line bg-paper py-3">
+          <div className="sticky bottom-0 mt-4 flex items-center gap-3 border-t border-line bg-canvas py-3">
             <Button
               className="sm:w-auto sm:px-8"
               disabled={selectedCount === 0 || importRows.isPending}
@@ -298,14 +298,14 @@ function Section({
 function RowCard({ row, children }: { row: Row; children: React.ReactNode }) {
   const s = row.suggestion;
   return (
-    <div className="rounded-xl border border-line bg-white p-4">
+    <div className="rounded-xl border border-line bg-surface p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
         <p className="font-medium">{row.name}</p>
         <p className="text-sm tabular-nums">
           {money(row.price, row.currency)} / {interval(row.interval_months)}
         </p>
       </div>
-      <p className="mb-3 text-xs text-ink-soft">
+      <p className="mb-3 text-xs text-muted">
         {[
           s.contract_number && `Nr. ${s.contract_number}`,
           s.customer_number && `Kd.-Nr. ${s.customer_number}`,

@@ -1,75 +1,249 @@
+import { CalendarClock, FilePlus2, RefreshCw, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import type { Session } from "../api";
 import { Card, PageTitle } from "../components/Layout";
-import { TrafficLight } from "../components/TrafficLight";
+import { daysPhrase, LIGHT, TrafficLight } from "../components/TrafficLight";
+import { EmptyState } from "../components/ui";
 import { useContracts } from "../queries";
 import { type Contract, formatDate, formatMoney } from "../types";
 
-/** First version of the start page; layout and figures are refined in phase 3. */
-export function OverviewPage() {
-  const { data: contracts = [] } = useContracts();
+const DAY = 86_400_000;
+const HORIZON_DAYS = 365;
+
+function careReason(c: Contract): string | null {
+  if (!c.start_date) return "Vertragsbeginn fehlt";
+  if (c.notice_amount === null) return "Kündigungsfrist fehlt";
+  if (!c.monthly_cost) return "Preis fehlt";
+  return null;
+}
+
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 11) return "Guten Morgen";
+  if (hour < 18) return "Guten Tag";
+  return "Guten Abend";
+}
+
+export function OverviewPage({ session }: { session: Session }) {
+  const { data: contracts = [], isPending } = useContracts();
   const running = contracts.filter((c) => c.status === "active" || c.status === "cancelled");
-  const act = running.filter((c) => c.deadline.traffic_light === "red");
-  const soon = running.filter((c) => c.deadline.traffic_light === "yellow");
-  const care = running.filter((c) => c.deadline.traffic_light === "grey" || !c.monthly_cost);
+  const upcoming = running
+    .filter((c) => c.deadline.traffic_light === "red" || c.deadline.traffic_light === "yellow")
+    .sort((a, b) => (a.deadline.days_left ?? 0) - (b.deadline.days_left ?? 0));
+  const care = running
+    .map((c) => ({ contract: c, reason: careReason(c) }))
+    .filter((x): x is { contract: Contract; reason: string } => x.reason !== null);
   const monthly = running.reduce((sum, c) => sum + Number(c.monthly_cost ?? 0), 0);
+  const firstName = session.user.name.split(" ")[0];
+
+  if (!isPending && contracts.length === 0) {
+    return (
+      <>
+        <PageTitle description="Hier siehst du, welche Verträge bald eine Entscheidung brauchen und was sie kosten.">
+          {greeting()}, {firstName}
+        </PageTitle>
+        <EmptyState icon={FilePlus2} title="Noch keine Verträge erfasst">
+          Am schnellsten geht es mit dem{" "}
+          <Link to="/wallos" className="text-accent-ink underline underline-offset-4">
+            Wallos-Import
+          </Link>
+          . Einzelne Verträge legst du unter{" "}
+          <Link to="/vertraege/neu" className="text-accent-ink underline underline-offset-4">
+            Neuer Vertrag
+          </Link>{" "}
+          an.
+        </EmptyState>
+      </>
+    );
+  }
+
+  const summary =
+    upcoming.length === 0
+      ? "In den nächsten 90 Tagen läuft keine Kündigungsfrist ab."
+      : `${upcoming.length} ${upcoming.length === 1 ? "Vertrag braucht" : "Verträge brauchen"} in den nächsten 90 Tagen eine Entscheidung.`;
 
   return (
     <>
-      <PageTitle>Übersicht</PageTitle>
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Card>
-          <p className="text-xs text-ink-soft">Laufende Verträge</p>
-          <p className="text-2xl font-semibold tabular-nums">{running.length}</p>
+      <PageTitle description={summary}>
+        {greeting()}, {firstName}
+      </PageTitle>
+
+      <section className="mb-6 grid grid-cols-3 divide-x divide-line rounded-[var(--radius-panel)] border border-line bg-surface">
+        <Figure label="Laufende Verträge" value={String(running.length)} />
+        <Figure label="pro Monat" value={formatMoney(monthly)} />
+        <Figure label="pro Jahr" value={formatMoney(monthly * 12)} />
+      </section>
+
+      <Timeline contracts={running} />
+
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card
+          title="Fristen"
+          description="Kündigungstage in den nächsten 90 Tagen"
+          action={<CalendarClock className="h-5 w-5 text-muted" strokeWidth={1.75} />}
+        >
+          {upcoming.length === 0 ? (
+            <p className="text-sm text-muted">Alles ruhig. Nichts zu entscheiden.</p>
+          ) : (
+            <ul className="-mx-2">
+              {upcoming.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    to={`/vertraege/${c.id}`}
+                    className="flex items-center gap-3 rounded-[var(--radius-control)] px-2 py-2.5 hover:bg-canvas"
+                  >
+                    <TrafficLight light={c.deadline.traffic_light} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{c.title}</span>
+                      <span className="block text-sm text-muted">
+                        kündigen bis {formatDate(c.deadline.last_cancellation_day)},{" "}
+                        {daysPhrase(c.deadline.days_left)}
+                      </span>
+                    </span>
+                    {c.cost_of_inaction && (
+                      <span className="hidden text-right text-sm sm:block">
+                        <span className="tabular block font-medium">
+                          {formatMoney(c.cost_of_inaction)}
+                        </span>
+                        <span className="block text-xs text-muted">bei Verlängerung</span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
-        <Card>
-          <p className="text-xs text-ink-soft">Kosten pro Monat</p>
-          <p className="text-2xl font-semibold tabular-nums">{formatMoney(monthly)}</p>
-        </Card>
-        <Card>
-          <p className="text-xs text-ink-soft">Kosten pro Jahr</p>
-          <p className="text-2xl font-semibold tabular-nums">{formatMoney(monthly * 12)}</p>
+
+        <Card
+          title="Pflege"
+          description="Hier fehlen Angaben für die Fristberechnung"
+          action={<Wrench className="h-5 w-5 text-muted" strokeWidth={1.75} />}
+        >
+          {care.length === 0 ? (
+            <p className="text-sm text-muted">Alle Verträge sind vollständig.</p>
+          ) : (
+            <ul className="-mx-2">
+              {care.slice(0, 8).map(({ contract: c, reason }) => (
+                <li key={c.id}>
+                  <Link
+                    to={`/vertraege/${c.id}`}
+                    className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] px-2 py-2 hover:bg-canvas"
+                  >
+                    <span className="min-w-0 truncate">{c.title}</span>
+                    <span className="shrink-0 text-xs text-muted">{reason}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {care.length > 8 && (
+            <Link
+              to="/vertraege?pflege=1"
+              className="mt-3 inline-block text-sm font-medium text-accent-ink hover:underline"
+            >
+              Alle {care.length} anzeigen
+            </Link>
+          )}
         </Card>
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Column title="Jetzt handeln" hint="Frist in weniger als 30 Tagen" items={act} />
-        <Column title="Demnächst" hint="Frist in weniger als 90 Tagen" items={soon} />
-        <Column title="Pflege" hint="Frist oder Preis fehlen" items={care} />
-      </div>
+
+      {contracts.length > 0 && contracts.length < 3 && (
+        <p className="mt-8 flex items-center gap-2 text-sm text-muted">
+          <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+          Weitere Abos aus Wallos übernimmst du im{" "}
+          <Link to="/wallos" className="text-accent-ink underline underline-offset-4">
+            Wallos-Import
+          </Link>
+          .
+        </p>
+      )}
     </>
   );
 }
 
-function Column({ title, hint, items }: { title: string; hint: string; items: Contract[] }) {
+function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <Card>
-      <h2 className="font-semibold">{title}</h2>
-      <p className="mb-4 text-sm text-ink-soft">{hint}</p>
-      {items.length === 0 ? (
-        <p className="text-sm text-ink-soft">Nichts offen.</p>
-      ) : (
-        <ul className="space-y-2">
-          {items.map((c) => (
-            <li key={c.id}>
-              <Link to={`/vertraege/${c.id}`} className="flex items-start gap-2 text-sm">
-                <span className="mt-1">
-                  <TrafficLight light={c.deadline.traffic_light} />
-                </span>
-                <span>
-                  <span className="font-medium">{c.title}</span>
-                  <span className="block text-xs text-ink-soft">
-                    {c.deadline.last_cancellation_day
-                      ? `kündigen bis ${formatDate(c.deadline.last_cancellation_day)}`
-                      : c.deadline.traffic_light === "grey"
-                        ? "Beginn oder Frist fehlt"
-                        : "Preis fehlt"}
-                  </span>
-                </span>
-              </Link>
-            </li>
+    <div className="px-4 py-4 md:px-6 md:py-5">
+      <p className="tabular text-xl font-semibold tracking-tight md:text-[28px]">{value}</p>
+      <p className="mt-0.5 text-xs text-muted md:text-sm">{label}</p>
+    </div>
+  );
+}
+
+/** The next twelve months as a band; every dot is a last cancellation day. */
+function Timeline({ contracts }: { contracts: Contract[] }) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const points = contracts
+    .filter((c) => c.deadline.days_left !== null && c.deadline.days_left <= HORIZON_DAYS)
+    .map((c) => ({ contract: c, offset: (c.deadline.days_left ?? 0) / HORIZON_DAYS }));
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const date = new Date(today.getFullYear(), today.getMonth() + i + 1, 1);
+    return {
+      offset: (date.getTime() - today.getTime()) / DAY / HORIZON_DAYS,
+      label: date.toLocaleDateString("de-DE", { month: "short" }).replace(".", ""),
+      year: date.getMonth() === 0 ? date.getFullYear() : null,
+    };
+  });
+
+  return (
+    <section className="rounded-[var(--radius-panel)] border border-line bg-surface p-5 md:p-6">
+      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[17px] font-semibold tracking-tight">Die nächsten zwölf Monate</h2>
+        <div className="flex gap-3 text-xs text-muted">
+          {(["red", "yellow", "green"] as const).map((l) => (
+            <span key={l} className="flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${LIGHT[l].dot}`} />
+              {LIGHT[l].label}
+            </span>
           ))}
-        </ul>
+        </div>
+      </div>
+      <div className="overflow-x-auto pb-1">
+        <div className="relative h-24 min-w-[640px]">
+          {/* 30- and 90-day zones */}
+          <div
+            className="absolute inset-y-6 left-0 rounded-l-full bg-urgent-soft"
+            style={{ width: `${(30 / HORIZON_DAYS) * 100}%` }}
+          />
+          <div
+            className="absolute inset-y-6 bg-soon-soft"
+            style={{
+              left: `${(30 / HORIZON_DAYS) * 100}%`,
+              width: `${(60 / HORIZON_DAYS) * 100}%`,
+            }}
+          />
+          <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
+          {months.map((m) => (
+            <div
+              key={m.offset}
+              className="absolute bottom-0 -translate-x-1/2 text-[11px] text-muted"
+              style={{ left: `${m.offset * 100}%` }}
+            >
+              {m.label}
+              {m.year && <span className="ml-0.5 font-medium text-ink">{m.year}</span>}
+            </div>
+          ))}
+          <div className="absolute top-0 left-0 text-[11px] font-medium">heute</div>
+          {points.map(({ contract: c, offset }) => (
+            <Link
+              key={c.id}
+              to={`/vertraege/${c.id}`}
+              title={`${c.title}: kündigen bis ${formatDate(c.deadline.last_cancellation_day)}`}
+              className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface transition-transform hover:scale-150 ${LIGHT[c.deadline.traffic_light].dot}`}
+              style={{ left: `${Math.max(offset, 0.005) * 100}%` }}
+            />
+          ))}
+        </div>
+      </div>
+      {points.length === 0 && (
+        <p className="mt-2 text-sm text-muted">
+          Sobald Vertragsbeginn und Kündigungsfrist erfasst sind, erscheinen hier die
+          Kündigungstage.
+        </p>
       )}
-    </Card>
+    </section>
   );
 }
