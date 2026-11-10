@@ -48,7 +48,8 @@ cd frontend && npm run build                       # Typecheck + Build
   `household_id` filtern.
 - Typspezifische Vertragsfelder liegen in `contract.custom_fields` (JSONB), definiert in
   `contract_type.field_definitions`.
-- Nach jeder Modelländerung: Migration erzeugen, `alembic check` muss sauber sein.
+- Nach jeder Modelländerung: Migration erzeugen, `alembic check` muss sauber sein, und
+  Tabellen-/Feldbeschreibung in `app/docs_export.py` ergänzen (Test erzwingt das).
 
 ## Anmeldung
 
@@ -63,4 +64,8 @@ Cookies: httpOnly, SameSite=Lax, `secure` bei https-Origin. Die API nimmt nur JS
 - Coolify auf dem Hetzner-VPS, Build Pack „Docker Compose“, Auto-Deploy bei Push auf `main`.
 - Domain: kontor.marcoweissenfeldt.de, zusätzlich hinter Cloudflare Access.
 - Änderungen am VPS nur nach Absprache mit Marco.
-- Doku in Docmost, Space „Kontor“ (docmost.example.org).
+- Doku in Docmost, Space „Kontor“ (docmost.example.org), gegliedert nach arc42. Nach jeder Phase
+  Phasen-Log und betroffene Kapitel aktualisieren; Anhang A/B mit
+  `uv run python -m app.docs_export datamodel|api` neu erzeugen.
+- Auto-Deploy greift nicht (GitHub erreicht Coolify nicht): nach dem Push per Coolify-API
+  deployen (siehe Docmost, Anhang C).
