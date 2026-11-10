@@ -1,0 +1,93 @@
+{
+  "name": "Kontor – Fälligkeiten",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "days", "triggerAtHour": 7 }]
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Täglich 7 Uhr",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "url": "http://kontor-backend:8000/api/integrations/due",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Kontor: Fälligkeiten",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0],
+      "notes": "Credential „Kontor Service-Token“: Header Auth, Name = Authorization, Wert = Bearer <Token aus ~/.config/kontor/service_token>"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.items.length }}",
+              "rightValue": 0,
+              "operator": { "type": "number", "operation": "gt" }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.failed_sync_jobs }}",
+              "rightValue": 0,
+              "operator": { "type": "number", "operation": "gt" }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Etwas fällig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst lines = data.items.map(i => `• ${i.text}\\n  ${i.url}`);\nif (data.failed_sync_jobs > 0) {\n  lines.push(`\\nHinweis: ${data.failed_sync_jobs} Abgleich(e) mit Radicale/Paperless hängen. Details in Kontor unter Übersicht → Pflege.`);\n}\nconst count = data.items.length;\nreturn [{ json: {\n  subject: count === 1 ? `Kontor: ${data.items[0].text}` : `Kontor: ${count} Fristen und Fragen`,\n  text: `Guten Morgen,\\n\\nheute steht in Kontor an:\\n\\n${lines.join('\\n')}\\n\\nKontor`,\n} }];"
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Nachricht bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, -100]
+    },
+    {
+      "parameters": {
+        "fromEmail": "kontor@example.org",
+        "toEmail": "du@example.org",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Mail senden",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [960, -100],
+      "notes": "SMTP-Credential (Migadu) auswählen; Absender/Empfänger bei Bedarf anpassen."
+    }
+  ],
+  "connections": {
+    "Täglich 7 Uhr": { "main": [[{ "node": "Kontor: Fälligkeiten", "type": "main", "index": 0 }]] },
+    "Kontor: Fälligkeiten": { "main": [[{ "node": "Etwas fällig?", "type": "main", "index": 0 }]] },
+    "Etwas fällig?": { "main": [[{ "node": "Nachricht bauen", "type": "main", "index": 0 }], []] },
+    "Nachricht bauen": { "main": [[{ "node": "Mail senden", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Europe/Berlin" },
+  "pinData": {}
+}
