@@ -330,6 +330,7 @@ export interface ExtractionField {
   source_text: string | null;
   confidence: number;
   verified: boolean;
+  note: string | null;
   status: FieldStatus;
 }
 

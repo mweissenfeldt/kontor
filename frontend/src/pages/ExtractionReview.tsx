@@ -442,6 +442,12 @@ function Row({
               {!field.verified && " · Stelle nicht im Text gefunden"}
             </span>
           )}
+          {field.note && (
+            <span className="mt-1 flex items-center gap-1 text-xs font-medium text-ink">
+              <AlertTriangle className="h-3.5 w-3.5 text-soon" />
+              {field.note}
+            </span>
+          )}
         </span>
         </span>
       </label>

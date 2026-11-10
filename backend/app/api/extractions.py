@@ -56,6 +56,7 @@ class FieldOut(BaseModel):
     source_text: str | None
     confidence: float
     verified: bool
+    note: str | None = None
     status: str
 
 
@@ -102,6 +103,7 @@ def _out(db: Session, extraction: Extraction, contract: Contract) -> ExtractionO
                     source_text=d.suggestion.source_text,
                     confidence=d.suggestion.confidence,
                     verified=d.suggestion.verified,
+                    note=d.suggestion.note,
                     status=d.status.value,
                 )
             )

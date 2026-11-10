@@ -18,14 +18,14 @@ The model never writes to a contract; the user confirms each field.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 
 from app.domain.custom_fields import FieldDefinition, FieldType
 
-PROMPT_VERSION = "2026-11-10.1"
+PROMPT_VERSION = "2026-11-10.2"
 CUSTOM_PREFIX = "custom_fields."
 
 # Confidence is capped at this value when the quoted source cannot be found.
@@ -256,6 +256,8 @@ SYSTEM_PROMPT = "\n".join(
         "Anzahlen als ganze Zahl.",
         "Gibt es mehrere Beträge, nimm den regelmäßigen Betrag je Zahlung inklusive Steuer, "
         "keine Einmalzahlung.",
+        "Ein Datum nur dann setzen, wenn der Text es ausdrücklich für dieses Feld nennt; "
+        "das Vertragsdatum nicht für andere Datumsfelder wiederholen.",
     )
 )
 
@@ -281,6 +283,7 @@ class Suggestion:
     source_text: str | None
     confidence: float
     verified: bool
+    note: str | None = None  # why the value is doubtful, shown next to it
 
     def to_json(self) -> dict:
         return {
@@ -289,6 +292,7 @@ class Suggestion:
             "source_text": self.source_text,
             "confidence": round(self.confidence, 3),
             "verified": self.verified,
+            "note": self.note,
         }
 
 
@@ -432,7 +436,39 @@ def parse_response(targets: list[Target], data: dict, document: str) -> list[Sug
                 verified=verified,
             )
         )
-    return result
+    return check_dates(targets, result)
+
+
+IMPLAUSIBLE_DATE = "Datum liegt nicht nach Vertragsdatum oder -beginn"
+
+
+def check_dates(targets: list[Target], suggestions: list[Suggestion]) -> list[Suggestion]:
+    """Type-specific dates (term end, return, expiry, "… bis") come after the contract.
+
+    Small models like to repeat the contract date for every date field; the date
+    is in the text, so the source check alone does not catch it.
+    """
+    by_key = {s.key: s for s in suggestions}
+    references = [
+        date.fromisoformat(str(by_key[k].value))
+        for k in ("contract_date", "start_date")
+        if k in by_key and by_key[k].value is not None
+    ]
+    if not references:
+        return suggestions
+    latest = max(references)
+    custom_dates = {
+        t.key for t in targets if t.key.startswith(CUSTOM_PREFIX) and t.type == FieldType.DATE
+    }
+    checked = []
+    for s in suggestions:
+        if s.key in custom_dates and s.value is not None:
+            if date.fromisoformat(str(s.value)) <= latest:
+                s = replace(
+                    s, confidence=min(s.confidence, UNVERIFIED_CONFIDENCE), note=IMPLAUSIBLE_DATE
+                )
+        checked.append(s)
+    return checked
 
 
 def overall_confidence(suggestions: list[Suggestion]) -> float | None:

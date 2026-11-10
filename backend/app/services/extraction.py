@@ -189,6 +189,7 @@ def diffs(
                 source_text=stored.get("source_text"),
                 confidence=float(stored.get("confidence") or 0),
                 verified=bool(stored.get("verified")),
+                note=stored.get("note"),
             )
         )
     return ex.compare(targets, suggestions, current_values(db, contract, today))

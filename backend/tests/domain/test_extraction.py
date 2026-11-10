@@ -189,3 +189,39 @@ def test_select_text_prefers_data_passages():
     assert len(picked) <= 1500
     assert picked.startswith("Kopf des Dokuments")
     assert data in picked
+
+
+def test_end_date_not_after_contract_date_is_flagged():
+    targets = targets_for(LEASING + [{"key": "term_end", "type": "date", "label": "Laufzeitende"}])
+    text = DOCUMENT + "\nRückgabe am 31.03.2027"
+    data = {
+        "contract_date": field_("2022-02-17", "Leasingvertrag vom 17.02.2022"),
+        "custom_fields.term_end": field_("2022-02-17", "Leasingvertrag vom 17.02.2022", 0.95),
+    }
+    by_key = {s.key: s for s in parse_response(targets, data, text)}
+    end = by_key["custom_fields.term_end"]
+    assert end.confidence == UNVERIFIED_CONFIDENCE
+    assert end.note == "Datum liegt nicht nach Vertragsdatum oder -beginn"
+    assert by_key["contract_date"].note is None
+
+    data["custom_fields.term_end"] = field_("2027-03-31", "Rückgabe am 31.03.2027", 0.9)
+    ok = {s.key: s for s in parse_response(targets, data, text)}["custom_fields.term_end"]
+    assert ok.confidence == 0.9 and ok.note is None
+
+
+def test_end_date_checked_against_start_date_too():
+    targets = targets_for([{"key": "return_date", "type": "date", "label": "Rückgabedatum"}])
+    text = "Beginn 01.04.2023, Rückgabe 01.03.2023"
+    data = {
+        "start_date": field_("2023-04-01", "Beginn 01.04.2023"),
+        "custom_fields.return_date": field_("2023-03-01", "Rückgabe 01.03.2023"),
+    }
+    s = {x.key: x for x in parse_response(targets, data, text)}["custom_fields.return_date"]
+    assert s.note is not None
+
+
+def test_end_date_without_reference_dates_is_left_alone():
+    targets = targets_for([{"key": "return_date", "type": "date", "label": "Rückgabedatum"}])
+    data = {"custom_fields.return_date": field_("2023-03-01", "Rückgabe 01.03.2023")}
+    s = parse_response(targets, data, "Rückgabe 01.03.2023")[-1]
+    assert s.note is None and s.confidence == 0.9
