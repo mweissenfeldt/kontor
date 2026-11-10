@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import auth, catalog, contracts, master_data, users
+from app.api import auth, catalog, contracts, master_data, users, wallos
 
 app = FastAPI(title="Kontor", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(auth.router)
@@ -10,6 +10,7 @@ app.include_router(master_data.objects)
 app.include_router(master_data.providers)
 app.include_router(catalog.router)
 app.include_router(contracts.router)
+app.include_router(wallos.router)
 
 
 @app.get("/api/health")

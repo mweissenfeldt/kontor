@@ -231,7 +231,7 @@ n8n ruft täglich die Fälligkeiten der App ab und verschickt die Benachrichtigu
 Sechs Phasen, jede endet mit einem lauffähigen Stand auf Coolify. Erst die Fristen-Engine und das Datenmodell stabil bauen, dann Oberfläche und KI.
 
 1. **Grundgerüst:** Repo, Docker Compose, FastAPI + Postgres + Alembic, React/Vite, Login mit Rollen und Pflicht-2FA, CI mit Tests. Deploy auf Coolify.
-2. **Kern:** Datenmodell, Vertragsarten mit Felddefinitionen, Fristen-Engine mit Testsuite, CRUD für Verträge, Personen, Objekte, Anbieter. Wallos-Abgleich: Wallos-Export einlesen, mit dem Bestand vergleichen und fehlende Verträge als Erfassungsliste zeigen; die Verträge selbst werden per Dokument neu eingelesen.
+2. **Kern:** Datenmodell, Vertragsarten mit Felddefinitionen, Fristen-Engine mit Testsuite, CRUD für Verträge, Personen, Objekte, Anbieter. Wallos-Abgleich: Wallos-Export einlesen, mit dem Bestand vergleichen, fehlende Verträge mit Vorschlägen übernehmen (ADR-002); Vertragsbeginn und Fristen später per Dokument bestätigen.
 3. **Oberfläche:** Startseite mit drei Spalten, Vertragstabelle mit Filtern und Gruppierung, Detailseite, Preisverlauf, Entscheidungen.
 4. **Integrationen:** Paperless (Upload, Verknüpfung, Vorschau), Radicale-Aufgaben, Fälligkeits-Endpunkt für n8n, Metabase-Views.
 5. **KI-Auslesen:** Modell-Adapter, Schema, Prüfmaske, Prüfset mit 10 Verträgen.
@@ -266,7 +266,7 @@ Alles ist entschieden; die App heißt Kontor. Konten: Marco und Anna Muster, bei
 | Modell zum Auslesen | Ollama auf dem VPS als Standard, Claude-API als Fallback bei Ausfall oder niedriger Konfidenz |
 | Repo | Eigenes Repo, keine Verbindung zu Meridian |
 | Erinnerungsvorlauf | Einheitlich 30 und 7 Tage vor dem letzten Kündigungstag; zusätzlich eine Entscheidungsfrage 60 Tage vorher bei Verträgen über 200 € im Jahr |
-| Wallos | Nur als Abgleich: Export einlesen, fehlende Verträge anzeigen, dann per Dokument neu erfassen |
+| Wallos | Abgleich mit Import (geändert 10.11.2026, ADR-002): Export einlesen, für fehlende Verträge Anbieter, Vertragsart, Person, Nummern, Zahlung und Preis vorschlagen, nach Prüfung in einem Schritt übernehmen; bestehende Verträge können leere Felder ergänzen. Vertragsbeginn und genaue Fristen kommen weiterhin aus dem Dokument. |
 | Backup | Siehe unten |
 
 **Backup-Konzept**

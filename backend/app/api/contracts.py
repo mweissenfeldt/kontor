@@ -108,7 +108,7 @@ class ContractOut(ContractIn):
 # --- helpers -----------------------------------------------------------------
 
 
-class _Context:
+class Context:
     """Lookups needed to render contracts of one household."""
 
     def __init__(self, db: DbSession, user: User):
@@ -129,7 +129,9 @@ class _Context:
         )
 
 
-def _out(contract: Contract, ctx: _Context, user: User, object_ids: list[uuid.UUID]) -> ContractOut:
+def contract_out(
+    contract: Contract, ctx: Context, user: User, object_ids: list[uuid.UUID]
+) -> ContractOut:
     ctype = ctx.types.get(contract.contract_type_id)
     derived = svc.derive(contract, ctype, ctx.rules, ctx.today)
     data = {
@@ -156,7 +158,7 @@ def _out(contract: Contract, ctx: _Context, user: User, object_ids: list[uuid.UU
     return ContractOut(**data)
 
 
-def _object_ids(db: DbSession, contract_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
+def object_ids_of(db: DbSession, contract_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
     result: dict[uuid.UUID, list[uuid.UUID]] = {cid: [] for cid in contract_ids}
     if contract_ids:
         for link in db.scalars(
@@ -166,14 +168,14 @@ def _object_ids(db: DbSession, contract_ids: list[uuid.UUID]) -> dict[uuid.UUID,
     return result
 
 
-def _load(db: DbSession, user: User, contract_id: uuid.UUID, ctx: _Context) -> Contract:
+def _load(db: DbSession, user: User, contract_id: uuid.UUID, ctx: Context) -> Contract:
     contract = db.get(Contract, contract_id)
     if contract is None or not can_view(user, contract, ctx.person_ids):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Vertrag nicht gefunden")
     return contract
 
 
-def _check_refs(db: DbSession, user: User, data: ContractIn, ctx: _Context) -> dict[str, object]:
+def _check_refs(db: DbSession, user: User, data: ContractIn, ctx: Context) -> dict[str, object]:
     """References must belong to the household; custom fields must match the type."""
     hh = user.household_id
     if data.provider_id and data.provider_id not in ctx.providers:
@@ -215,14 +217,20 @@ def _check_refs(db: DbSession, user: User, data: ContractIn, ctx: _Context) -> d
         ) from exc
 
 
-def _apply(db: DbSession, contract: Contract, data: ContractIn, custom: dict[str, object]) -> None:
+def _apply(
+    db: DbSession,
+    contract: Contract,
+    data: ContractIn,
+    custom: dict[str, object],
+    source: str = "manual",
+) -> None:
     scalar = data.model_dump(exclude={"parties", "object_ids", "custom_fields"})
     for key, value in scalar.items():
         setattr(contract, key, value)
     contract.custom_fields = custom
     sources = dict(contract.field_sources or {})
     for key in scalar:
-        sources.setdefault(key, "manual")
+        sources.setdefault(key, source)
     contract.field_sources = sources
 
     contract.parties = [ContractParty(person_id=p.person_id, role=p.role) for p in data.parties]
@@ -241,6 +249,22 @@ def _apply(db: DbSession, contract: Contract, data: ContractIn, custom: dict[str
             db.add(ContractObject(contract_id=contract.id, object_id=object_id))
 
 
+def insert_contract(
+    db: DbSession, user: User, data: ContractIn, ctx: Context, source: str = "manual"
+) -> Contract:
+    """Validate and add a contract incl. calculated deadline and audit entry (no commit)."""
+    custom = _check_refs(db, user, data, ctx)
+    contract = Contract(household_id=user.household_id, title=data.title)
+    db.add(contract)
+    db.flush()
+    _apply(db, contract, data, custom, source)
+    if user.role == Role.MEMBER and contract.responsible_user_id is None:
+        contract.responsible_user_id = user.id
+    svc.sync_calculated_deadline(db, contract, ctx.today)
+    svc.audit(db, user.household_id, user.id, "contract", contract.id, None, svc.snapshot(contract))
+    return contract
+
+
 # --- endpoints -----------------------------------------------------------------
 
 
@@ -253,7 +277,7 @@ def list_contracts(
     area: str | None = None,
     contract_status: ContractStatus | None = None,
 ):
-    ctx = _Context(db, user)
+    ctx = Context(db, user)
     query = (
         select(Contract)
         .where(Contract.household_id == user.household_id)
@@ -277,38 +301,30 @@ def list_contracts(
             for c in contracts
             if (t := ctx.types.get(c.contract_type_id)) is not None and t.area == area
         ]
-    objects = _object_ids(db, [c.id for c in contracts])
-    return [_out(c, ctx, user, objects[c.id]) for c in contracts]
+    objects = object_ids_of(db, [c.id for c in contracts])
+    return [contract_out(c, ctx, user, objects[c.id]) for c in contracts]
 
 
 @router.post("", response_model=ContractOut, status_code=status.HTTP_201_CREATED)
 def create_contract(data: ContractIn, user: CurrentUser, db: DbSession):
     if user.role == Role.RESTRICTED:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Berechtigung")
-    ctx = _Context(db, user)
-    custom = _check_refs(db, user, data, ctx)
-    contract = Contract(household_id=user.household_id, title=data.title)
-    db.add(contract)
-    db.flush()
-    _apply(db, contract, data, custom)
-    if user.role == Role.MEMBER and contract.responsible_user_id is None:
-        contract.responsible_user_id = user.id
-    svc.sync_calculated_deadline(db, contract, ctx.today)
-    svc.audit(db, user.household_id, user.id, "contract", contract.id, None, svc.snapshot(contract))
+    ctx = Context(db, user)
+    contract = insert_contract(db, user, data, ctx)
     db.commit()
-    return _out(contract, ctx, user, data.object_ids)
+    return contract_out(contract, ctx, user, data.object_ids)
 
 
 @router.get("/{contract_id}", response_model=ContractOut)
 def get_contract(contract_id: uuid.UUID, user: CurrentUser, db: DbSession):
-    ctx = _Context(db, user)
+    ctx = Context(db, user)
     contract = _load(db, user, contract_id, ctx)
-    return _out(contract, ctx, user, _object_ids(db, [contract.id])[contract.id])
+    return contract_out(contract, ctx, user, object_ids_of(db, [contract.id])[contract.id])
 
 
 @router.put("/{contract_id}", response_model=ContractOut)
 def update_contract(contract_id: uuid.UUID, data: ContractIn, user: CurrentUser, db: DbSession):
-    ctx = _Context(db, user)
+    ctx = Context(db, user)
     contract = _load(db, user, contract_id, ctx)
     if not can_edit(user, contract, ctx.person_ids):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Berechtigung")
@@ -320,12 +336,12 @@ def update_contract(contract_id: uuid.UUID, data: ContractIn, user: CurrentUser,
         db, user.household_id, user.id, "contract", contract.id, before, svc.snapshot(contract)
     )
     db.commit()
-    return _out(contract, ctx, user, data.object_ids)
+    return contract_out(contract, ctx, user, data.object_ids)
 
 
 @router.delete("/{contract_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_contract(contract_id: uuid.UUID, user: CurrentUser, db: DbSession):
-    ctx = _Context(db, user)
+    ctx = Context(db, user)
     contract = _load(db, user, contract_id, ctx)
     if user.role != Role.ADMIN:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur Verwalter dürfen löschen")
@@ -338,7 +354,7 @@ def delete_contract(contract_id: uuid.UUID, user: CurrentUser, db: DbSession):
     "/{contract_id}/prices", response_model=ContractOut, status_code=status.HTTP_201_CREATED
 )
 def add_price(contract_id: uuid.UUID, data: PriceIn, user: CurrentUser, db: DbSession):
-    ctx = _Context(db, user)
+    ctx = Context(db, user)
     contract = _load(db, user, contract_id, ctx)
     if not can_edit(user, contract, ctx.person_ids):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Berechtigung")
@@ -353,12 +369,12 @@ def add_price(contract_id: uuid.UUID, data: PriceIn, user: CurrentUser, db: DbSe
         {"price": f"{data.amount} je {data.interval_months} Monat(e) ab {data.valid_from}"},
     )
     db.commit()
-    return _out(contract, ctx, user, _object_ids(db, [contract.id])[contract.id])
+    return contract_out(contract, ctx, user, object_ids_of(db, [contract.id])[contract.id])
 
 
 @router.delete("/{contract_id}/prices/{price_id}", response_model=ContractOut)
 def delete_price(contract_id: uuid.UUID, price_id: uuid.UUID, user: CurrentUser, db: DbSession):
-    ctx = _Context(db, user)
+    ctx = Context(db, user)
     contract = _load(db, user, contract_id, ctx)
     if not can_edit(user, contract, ctx.person_ids):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Berechtigung")
@@ -376,4 +392,4 @@ def delete_price(contract_id: uuid.UUID, price_id: uuid.UUID, user: CurrentUser,
         {"price": None},
     )
     db.commit()
-    return _out(contract, ctx, user, _object_ids(db, [contract.id])[contract.id])
+    return contract_out(contract, ctx, user, object_ids_of(db, [contract.id])[contract.id])

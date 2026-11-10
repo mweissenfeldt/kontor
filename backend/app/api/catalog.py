@@ -1,18 +1,15 @@
-"""Contract types, check rules and the Wallos comparison."""
+"""Contract types and check rules."""
 
 import uuid
-from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 
 from app.api.deps import AdminUser, CurrentUser, DbSession
-from app.domain import wallos
 from app.domain.custom_fields import FieldDefinition
-from app.models import CheckRuleRecord, Contract, ContractType, Provider
+from app.models import CheckRuleRecord, ContractType
 from app.models.contracts import Area
-from app.services.access import can_view, own_person_ids
 
 router = APIRouter(prefix="/api", tags=["catalog"])
 
@@ -104,60 +101,3 @@ def update_check_rule(rule_id: uuid.UUID, data: CheckRuleUpdate, admin: AdminUse
         setattr(rule, key, value)
     db.commit()
     return rule
-
-
-# --- Wallos comparison -------------------------------------------------------------
-
-
-class WallosIn(BaseModel):
-    filename: str = Field(max_length=255)
-    content: str = Field(max_length=2_000_000)
-
-
-class WallosRow(BaseModel):
-    name: str
-    price: Decimal
-    currency: str
-    interval_months: Decimal
-    monthly_cost: Decimal
-    category: str | None
-    next_payment: str | None
-    contract_id: uuid.UUID | None
-    contract_title: str | None
-
-
-@router.post("/wallos/compare", response_model=list[WallosRow])
-def compare_wallos(data: WallosIn, user: CurrentUser, db: DbSession):
-    try:
-        items = wallos.parse_export(data.content, data.filename)
-    except wallos.WallosFormatError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-
-    person_ids = own_person_ids(db, user)
-    providers = {
-        p.id: p.name
-        for p in db.scalars(select(Provider).where(Provider.household_id == user.household_id))
-    }
-    contracts = [
-        c
-        for c in db.scalars(select(Contract).where(Contract.household_id == user.household_id))
-        if can_view(user, c, person_ids)
-    ]
-    titles = {str(c.id): c.title for c in contracts}
-    existing = [
-        wallos.ExistingContract(str(c.id), c.title, providers.get(c.provider_id)) for c in contracts
-    ]
-    return [
-        WallosRow(
-            name=r.item.name,
-            price=r.item.price,
-            currency=r.item.currency,
-            interval_months=r.item.interval_months.quantize(Decimal("0.01")),
-            monthly_cost=r.item.monthly_cost,
-            category=r.item.category,
-            next_payment=r.item.next_payment,
-            contract_id=uuid.UUID(r.contract_id) if r.contract_id else None,
-            contract_title=titles.get(r.contract_id) if r.contract_id else None,
-        )
-        for r in wallos.compare(items, existing)
-    ]

@@ -136,6 +136,26 @@ CONTRACT_TYPES: list[tuple[str, Area, list[F], dict]] = [
     ("Fernwärme", Area.ENERGY, _ENERGY_FIELDS, _ENERGY_TERMS),
     ("Internet", Area.COMMUNICATION, _TELECOM_FIELDS, _TELECOM_TERMS),
     ("Mobilfunk", Area.COMMUNICATION, _TELECOM_FIELDS, _TELECOM_TERMS),
+    (
+        "Krankenzusatzversicherung",
+        Area.HEALTH,
+        [
+            F("tariff", "Tarif", T.TEXT),
+            F("insured_benefits", "Leistungen", T.TEXT),
+            F("waiting_period_until", "Wartezeit bis", T.DATE),
+        ],
+        _INSURANCE_TERMS,
+    ),
+    (
+        "Rechtsschutz",
+        Area.INSURANCE,
+        [
+            F("scope", "Bausteine", T.TEXT),
+            _DEDUCTIBLE,
+            F("coverage", "Deckungssumme", T.MONEY),
+        ],
+        _INSURANCE_TERMS,
+    ),
     ("Lebensversicherung", Area.INSURANCE, _LIFE_FIELDS, _INSURANCE_TERMS),
     ("Berufsunfähigkeit", Area.INSURANCE, _LIFE_FIELDS, _INSURANCE_TERMS),
     ("Rentenversicherung", Area.FINANCE, _LIFE_FIELDS, _INSURANCE_TERMS),
