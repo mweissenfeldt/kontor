@@ -1,0 +1,333 @@
+"""Contract data model (SPEC.md, section "Datenmodell")."""
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from enum import StrEnum
+
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.domain.deadlines import NoticeBasis, NoticeUnit
+from app.models.auth import str_enum
+from app.models.base import Base, HouseholdMixin, IdMixin, TimestampMixin
+
+
+class Area(StrEnum):
+    ENERGY = "energy"  # Energie
+    INSURANCE = "insurance"  # Absicherung
+    HOUSING = "housing"  # Wohnen
+    MOBILITY = "mobility"  # Mobilität
+    COMMUNICATION = "communication"  # Kommunikation
+    FINANCE = "finance"  # Finanzen
+    LEISURE = "leisure"  # Freizeit
+    HEALTH = "health"  # Gesundheit
+
+
+class ObjectKind(StrEnum):
+    PROPERTY = "property"
+    VEHICLE = "vehicle"
+    METER = "meter"
+    DEVICE = "device"
+
+
+class ContractStatus(StrEnum):
+    DRAFT = "draft"
+    ACTIVE = "active"
+    CANCELLED = "cancelled"  # gekündigt, läuft bis zum Kündigungstermin
+    ENDED = "ended"
+
+
+class PartyRole(StrEnum):
+    HOLDER = "holder"  # Vertragsnehmer
+    INSURED = "insured"  # versicherte Person
+    AUTHORIZED = "authorized"  # Bevollmächtigter
+    BENEFICIARY = "beneficiary"  # Begünstigter
+
+
+class PriceKind(StrEnum):
+    PREMIUM = "premium"  # Beitrag
+    INSTALLMENT = "installment"  # Abschlag
+    BASE_PRICE = "base_price"  # Grundpreis
+    UNIT_PRICE = "unit_price"  # Arbeitspreis je Einheit
+
+
+class DeadlineKind(StrEnum):
+    CANCELLATION = "cancellation"
+    SPECIAL_CANCELLATION = "special_cancellation"
+    MAINTENANCE = "maintenance"
+    INSPECTION = "inspection"
+    EXPIRY = "expiry"
+    PRICE_GUARANTEE_END = "price_guarantee_end"
+    PREMIUM_ADJUSTMENT = "premium_adjustment"
+
+
+class DeadlineStatus(StrEnum):
+    OPEN = "open"
+    DONE = "done"
+    DISMISSED = "dismissed"
+
+
+class DecisionKind(StrEnum):
+    KEEP = "keep"
+    CANCEL = "cancel"
+    LATER = "later"
+
+
+class DocumentRole(StrEnum):
+    CONTRACT = "contract"
+    POLICY = "policy"
+    INVOICE = "invoice"
+    PREMIUM_ADJUSTMENT = "premium_adjustment"
+    CANCELLATION_CONFIRMATION = "cancellation_confirmation"
+
+
+class BankMatchResult(StrEnum):
+    MATCH = "match"
+    DEVIATION = "deviation"
+    NO_CONTRACT = "no_contract"
+
+
+class Person(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    __tablename__ = "person"
+
+    name: Mapped[str] = mapped_column(String(200))
+    birth_date: Mapped[date | None] = mapped_column(Date)
+    relationship_label: Mapped[str | None] = mapped_column(String(100))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL"), unique=True
+    )
+
+
+class HouseholdObject(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    __tablename__ = "household_object"
+
+    kind: Mapped[ObjectKind] = mapped_column(str_enum(ObjectKind))
+    label: Mapped[str] = mapped_column(String(200))
+    identifier: Mapped[str | None] = mapped_column(String(100))  # Kennzeichen, Zählernummer
+
+
+class Provider(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    __tablename__ = "provider"
+
+    name: Mapped[str] = mapped_column(String(200))
+    address: Mapped[str | None] = mapped_column(Text)
+    cancellation_address: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(50))
+    portal_url: Mapped[str | None] = mapped_column(String(500))
+    iban: Mapped[str | None] = mapped_column(String(34))
+    creditor_id: Mapped[str | None] = mapped_column(String(35))  # Gläubiger-ID
+
+
+class ContractType(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    __tablename__ = "contract_type"
+    __table_args__ = (UniqueConstraint("household_id", "name"),)
+
+    name: Mapped[str] = mapped_column(String(100))
+    area: Mapped[Area] = mapped_column(str_enum(Area))
+    # [{"key": "sum_insured", "label": "Versicherungssumme", "type": "money"}, ...]
+    field_definitions: Mapped[list[dict]] = mapped_column(JSONB, default=list)
+    # Default terms suggested when a contract of this type is created.
+    default_terms: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+
+class Contract(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    __tablename__ = "contract"
+
+    title: Mapped[str] = mapped_column(String(200))
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("provider.id", ondelete="SET NULL"), index=True
+    )
+    contract_type_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("contract_type.id", ondelete="SET NULL"), index=True
+    )
+    contract_number: Mapped[str | None] = mapped_column(String(100))
+    customer_number: Mapped[str | None] = mapped_column(String(100))
+    holder_person_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("person.id", ondelete="SET NULL"), index=True
+    )
+    status: Mapped[ContractStatus] = mapped_column(
+        str_enum(ContractStatus), default=ContractStatus.ACTIVE
+    )
+
+    # Inputs of the deadline engine.
+    start_date: Mapped[date | None] = mapped_column(Date)
+    min_term_months: Mapped[int] = mapped_column(Integer, default=0)
+    renewal_months: Mapped[int | None] = mapped_column(Integer)  # NULL = unbefristet
+    notice_amount: Mapped[int | None] = mapped_column(Integer)
+    notice_unit: Mapped[NoticeUnit | None] = mapped_column(str_enum(NoticeUnit))
+    notice_basis: Mapped[NoticeBasis] = mapped_column(
+        str_enum(NoticeBasis), default=NoticeBasis.TERM_END
+    )
+    cancelled_to: Mapped[date | None] = mapped_column(Date)
+
+    contract_date: Mapped[date | None] = mapped_column(Date)
+    payment_frequency_months: Mapped[int | None] = mapped_column(Integer)
+    payment_method: Mapped[str | None] = mapped_column(String(50))
+    mandate_reference: Mapped[str | None] = mapped_column(String(35))
+    responsible_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL")
+    )
+    is_private: Mapped[bool] = mapped_column(Boolean, default=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+    custom_fields: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # Origin per field, e.g. {"start_date": "document_confirmed", "title": "manual"}.
+    field_sources: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+    parties: Mapped[list["ContractParty"]] = relationship(cascade="all, delete-orphan")
+    prices: Mapped[list["PricePeriod"]] = relationship(cascade="all, delete-orphan")
+    deadlines: Mapped[list["Deadline"]] = relationship(cascade="all, delete-orphan")
+
+
+class ContractParty(IdMixin, Base):
+    __tablename__ = "contract_party"
+    __table_args__ = (UniqueConstraint("contract_id", "person_id", "role"),)
+
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract.id", ondelete="CASCADE"), index=True
+    )
+    person_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"))
+    role: Mapped[PartyRole] = mapped_column(str_enum(PartyRole))
+
+
+class ContractObject(IdMixin, Base):
+    __tablename__ = "contract_object"
+    __table_args__ = (UniqueConstraint("contract_id", "object_id"),)
+
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract.id", ondelete="CASCADE"), index=True
+    )
+    object_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("household_object.id", ondelete="CASCADE")
+    )
+
+
+class PricePeriod(IdMixin, TimestampMixin, Base):
+    __tablename__ = "price_period"
+
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract.id", ondelete="CASCADE"), index=True
+    )
+    valid_from: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+    interval_months: Mapped[int] = mapped_column(Integer, default=1)
+    kind: Mapped[PriceKind] = mapped_column(str_enum(PriceKind), default=PriceKind.PREMIUM)
+    unit: Mapped[str | None] = mapped_column(String(20))  # kWh, m³ for unit prices
+    last_checked_at: Mapped[date | None] = mapped_column(Date)
+
+
+class Deadline(IdMixin, TimestampMixin, Base):
+    __tablename__ = "deadline"
+
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[DeadlineKind] = mapped_column(str_enum(DeadlineKind))
+    due_date: Mapped[date] = mapped_column(Date, index=True)
+    is_calculated: Mapped[bool] = mapped_column(Boolean, default=False)
+    rule: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[DeadlineStatus] = mapped_column(
+        str_enum(DeadlineStatus), default=DeadlineStatus.OPEN
+    )
+    caldav_uid: Mapped[str | None] = mapped_column(String(255), unique=True)
+
+
+class Decision(IdMixin, Base):
+    __tablename__ = "decision"
+
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract.id", ondelete="CASCADE"), index=True
+    )
+    decision: Mapped[DecisionKind] = mapped_column(str_enum(DecisionKind))
+    decided_on: Mapped[date] = mapped_column(Date)
+    decided_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL")
+    )
+    note: Mapped[str | None] = mapped_column(Text)
+    follow_up_on: Mapped[date | None] = mapped_column(Date)
+
+
+class Document(IdMixin, TimestampMixin, Base):
+    __tablename__ = "document"
+
+    contract_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("contract.id", ondelete="CASCADE"), index=True
+    )
+    paperless_id: Mapped[int] = mapped_column(Integer, index=True)
+    role: Mapped[DocumentRole] = mapped_column(str_enum(DocumentRole))
+    read_by_ai: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class MeterReading(IdMixin, Base):
+    __tablename__ = "meter_reading"
+
+    object_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("household_object.id", ondelete="CASCADE"), index=True
+    )
+    read_on: Mapped[date] = mapped_column(Date)
+    value: Mapped[Decimal] = mapped_column(Numeric(14, 3))
+    unit: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str | None] = mapped_column(String(50))
+
+
+class Extraction(IdMixin, Base):
+    __tablename__ = "extraction"
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    model: Mapped[str] = mapped_column(String(100))
+    prompt_version: Mapped[str] = mapped_column(String(50))
+    raw_response: Mapped[str] = mapped_column(Text)
+    # {"start_date": {"value": "...", "source_text": "...", "confidence": 0.93}, ...}
+    suggested_fields: Mapped[dict] = mapped_column(JSONB, default=dict)
+    confidence: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    accepted_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL")
+    )
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BankMatch(IdMixin, HouseholdMixin, Base):
+    """Stage 4: bank transactions matched to contracts."""
+
+    __tablename__ = "bank_match"
+
+    booked_on: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    creditor_id: Mapped[str | None] = mapped_column(String(35))
+    mandate_reference: Mapped[str | None] = mapped_column(String(35))
+    contract_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("contract.id", ondelete="SET NULL"), index=True
+    )
+    result: Mapped[BankMatchResult] = mapped_column(str_enum(BankMatchResult))
+
+
+class AuditLog(IdMixin, HouseholdMixin, Base):
+    __tablename__ = "audit_log"
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL")
+    )
+    entity: Mapped[str] = mapped_column(String(50))
+    entity_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    field: Mapped[str | None] = mapped_column(String(100))
+    old_value: Mapped[str | None] = mapped_column(Text)
+    new_value: Mapped[str | None] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )

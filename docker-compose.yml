@@ -1,0 +1,41 @@
+# Production stack for Coolify (build pack "Docker Compose").
+# Coolify assigns the domain to the `web` service (port 80); variables without
+# defaults are set as environment variables in Coolify.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kontor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: kontor
+    volumes:
+      - kontor-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kontor"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      KONTOR_DATABASE_URL: postgresql+psycopg://kontor:${POSTGRES_PASSWORD}@db:5432/kontor
+      KONTOR_ORIGIN: ${KONTOR_ORIGIN:-https://kontor.marcoweissenfeldt.de}
+      KONTOR_RP_ID: ${KONTOR_RP_ID:-kontor.marcoweissenfeldt.de}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      retries: 6
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+volumes:
+  kontor-db:

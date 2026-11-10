@@ -1,0 +1,19 @@
+# Local development: only the database, backend and frontend run on the host.
+services:
+  db:
+    image: postgres:16-alpine  # lokal 16, Produktion 17 (Docker Hub beim Setup nicht erreichbar)
+    environment:
+      POSTGRES_USER: kontor
+      POSTGRES_PASSWORD: kontor
+      POSTGRES_DB: kontor
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - kontor-dev-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kontor"]
+      interval: 2s
+      retries: 20
+
+volumes:
+  kontor-dev-db:
