@@ -12,6 +12,7 @@ from app.models.base import Base
 from app.models.contracts import (
     AuditLog,
     BankMatch,
+    CheckRuleRecord,
     Contract,
     ContractObject,
     ContractParty,
@@ -30,6 +31,7 @@ from app.models.contracts import (
 __all__ = [
     "AuditLog",
     "BankMatch",
+    "CheckRuleRecord",
     "Base",
     "Contract",
     "ContractObject",

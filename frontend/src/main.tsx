@@ -5,10 +5,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import { Layout } from "./components/Layout";
+import { ContractFormPage } from "./pages/ContractFormPage";
+import { ContractsPage } from "./pages/ContractsPage";
 import { EnrollPage } from "./pages/EnrollPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { MasterDataPage } from "./pages/MasterDataPage";
 import { TwoFactorPage } from "./pages/TwoFactorPage";
+import { WallosPage } from "./pages/WallosPage";
 import { useSession } from "./session";
 
 function App() {
@@ -21,10 +26,20 @@ function App() {
   if (session.state === "enroll_2fa") return <EnrollPage session={session} />;
 
   return (
-    <Routes>
-      <Route path="/" element={<OverviewPage session={session} />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Layout session={session}>
+      <Routes>
+        <Route path="/" element={<OverviewPage />} />
+        <Route
+          path="/vertraege"
+          element={<ContractsPage canCreate={session.user.role !== "restricted"} />}
+        />
+        <Route path="/vertraege/neu" element={<ContractFormPage session={session} />} />
+        <Route path="/vertraege/:id" element={<ContractFormPage session={session} />} />
+        <Route path="/stammdaten" element={<MasterDataPage session={session} />} />
+        <Route path="/wallos" element={<WallosPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Layout>
   );
 }
 

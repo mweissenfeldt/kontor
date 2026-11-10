@@ -12,30 +12,44 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public fields: Record<string, string> = {},
   ) {
     super(message);
   }
 }
 
-export async function api<T>(path: string, body?: unknown): Promise<T> {
+type Method = "GET" | "POST" | "PUT" | "DELETE";
+
+async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
   });
   if (!res.ok) {
     let message = "Unbekannter Fehler";
+    let fields: Record<string, string> = {};
     try {
-      const data = await res.json();
-      if (typeof data.detail === "string") message = data.detail;
-      else if (Array.isArray(data.detail)) message = "Eingaben prüfen";
+      const { detail } = await res.json();
+      if (typeof detail === "string") message = detail;
+      else if (detail && typeof detail.message === "string") {
+        message = detail.message;
+        fields = detail.fields ?? {};
+      } else if (Array.isArray(detail)) {
+        message = "Eingaben prüfen";
+        for (const err of detail) fields[String(err.loc?.at(-1))] = err.msg;
+      }
     } catch {
       /* no JSON body */
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, fields);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
-export const post = <T>(path: string, body: unknown = {}) => api<T>(path, body);
+export const api = <T>(path: string, body?: unknown) =>
+  request<T>(body === undefined ? "GET" : "POST", path, body);
+export const post = <T>(path: string, body: unknown = {}) => request<T>("POST", path, body);
+export const put = <T>(path: string, body: unknown) => request<T>("PUT", path, body);
+export const del = (path: string) => request<void>("DELETE", path);

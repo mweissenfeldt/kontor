@@ -1,0 +1,193 @@
+"""Default contract types (SPEC.md start set) and check rules per household.
+
+`ensure_defaults` only adds what is missing (by name or kind), so households
+keep their own changes. It runs on every container start (`app.cli seed`).
+"""
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.domain.checks import CONSUMER_AUTO_RENEWAL
+from app.domain.custom_fields import FieldDefinition as F
+from app.domain.custom_fields import FieldType as T
+from app.models import CheckRuleRecord, ContractType, Household
+from app.models.contracts import Area
+
+_INSURANCE_TERMS = {
+    "min_term_months": 12,
+    "renewal_months": 12,
+    "notice_amount": 3,
+    "notice_unit": "months",
+    "notice_basis": "term_end",
+}
+_ENERGY_TERMS = {
+    "min_term_months": 12,
+    "renewal_months": None,
+    "notice_amount": 1,
+    "notice_unit": "months",
+    "notice_basis": "anytime",
+}
+_TELECOM_TERMS = {
+    "min_term_months": 24,
+    "renewal_months": None,
+    "notice_amount": 1,
+    "notice_unit": "months",
+    "notice_basis": "anytime",
+}
+_SUBSCRIPTION_TERMS = {
+    "min_term_months": 0,
+    "renewal_months": None,
+    "notice_amount": 1,
+    "notice_unit": "months",
+    "notice_basis": "month_end",
+}
+
+_DEDUCTIBLE = F("deductible", "Selbstbeteiligung", T.MONEY)
+_ENERGY_FIELDS = [
+    F("meter", "Zähler", T.TEXT),
+    F("market_location", "Marktlokation", T.TEXT),
+    F("unit_price", "Arbeitspreis", T.MONEY, unit="€/kWh"),
+    F("base_price", "Grundpreis", T.MONEY, unit="€/Monat"),
+    F("installment", "Abschlag", T.MONEY, unit="€/Monat"),
+    F("price_guarantee_until", "Preisgarantie bis", T.DATE),
+    F("annual_consumption", "Jahresverbrauch laut Vertrag", T.NUMBER, unit="kWh"),
+]
+_TELECOM_FIELDS = [
+    F("phone_number", "Rufnummer", T.TEXT),
+    F("tariff", "Tarif", T.TEXT),
+    F("data_volume", "Datenvolumen", T.TEXT),
+    F("speed", "Geschwindigkeit", T.TEXT),
+    F("hardware", "Hardware", T.TEXT),
+]
+_LIFE_FIELDS = [
+    F("sum_insured", "Versicherungssumme", T.MONEY),
+    F("disability_pension", "BU-Rente", T.MONEY, unit="€/Monat"),
+    F("premium_dynamics", "Beitragsdynamik", T.TEXT),
+    F("expiry_date", "Ablaufdatum", T.DATE),
+    F("surrender_value", "Rückkaufswert", T.MONEY),
+    F("surrender_value_date", "Rückkaufswert Stichtag", T.DATE),
+]
+
+CONTRACT_TYPES: list[tuple[str, Area, list[F], dict]] = [
+    (
+        "Hausrat",
+        Area.INSURANCE,
+        [
+            F("sum_insured", "Versicherungssumme", T.MONEY),
+            F("living_space", "Wohnfläche", T.NUMBER, unit="m²"),
+            _DEDUCTIBLE,
+            F("underinsurance_waiver", "Unterversicherungsverzicht", T.BOOL),
+            F("elementary", "Elementar", T.BOOL),
+            F("glass", "Glas", T.BOOL),
+        ],
+        _INSURANCE_TERMS,
+    ),
+    (
+        "Wohngebäude",
+        Area.INSURANCE,
+        [
+            F("sum_insured", "Versicherungssumme / Wert 1914", T.MONEY),
+            _DEDUCTIBLE,
+            F("elementary", "Elementar", T.BOOL),
+            F("photovoltaics", "Photovoltaik mitversichert", T.BOOL),
+        ],
+        _INSURANCE_TERMS,
+    ),
+    (
+        "Haftpflicht",
+        Area.INSURANCE,
+        [
+            F("coverage", "Deckungssumme", T.MONEY),
+            _DEDUCTIBLE,
+            F("scope", "Umfang", T.SELECT, options=("Single", "Familie")),
+        ],
+        _INSURANCE_TERMS,
+    ),
+    (
+        "Kfz-Versicherung",
+        Area.INSURANCE,
+        [
+            F("plate", "Kennzeichen", T.TEXT),
+            F("sf_liability", "SF-Klasse Haftpflicht", T.TEXT),
+            F("sf_comprehensive", "SF-Klasse Vollkasko", T.TEXT),
+            F("cover", "Kasko-Art", T.SELECT, options=("Keine", "Teilkasko", "Vollkasko")),
+            _DEDUCTIBLE,
+            F("annual_mileage", "Jahresfahrleistung", T.NUMBER, unit="km"),
+        ],
+        _INSURANCE_TERMS,
+    ),
+    (
+        "Leasing/Finanzierung",
+        Area.MOBILITY,
+        [
+            F("vehicle", "Fahrzeug", T.TEXT),
+            F("rate", "Rate", T.MONEY, unit="€/Monat"),
+            F("term_end", "Laufzeitende", T.DATE),
+            F("residual_value", "Restwert", T.MONEY),
+            F("free_km", "Freikilometer", T.NUMBER, unit="km"),
+            F("return_date", "Rückgabedatum", T.DATE),
+        ],
+        {"min_term_months": 36, "renewal_months": None, "notice_amount": None},
+    ),
+    ("Strom", Area.ENERGY, _ENERGY_FIELDS, _ENERGY_TERMS),
+    ("Gas", Area.ENERGY, _ENERGY_FIELDS, _ENERGY_TERMS),
+    ("Fernwärme", Area.ENERGY, _ENERGY_FIELDS, _ENERGY_TERMS),
+    ("Internet", Area.COMMUNICATION, _TELECOM_FIELDS, _TELECOM_TERMS),
+    ("Mobilfunk", Area.COMMUNICATION, _TELECOM_FIELDS, _TELECOM_TERMS),
+    ("Lebensversicherung", Area.INSURANCE, _LIFE_FIELDS, _INSURANCE_TERMS),
+    ("Berufsunfähigkeit", Area.INSURANCE, _LIFE_FIELDS, _INSURANCE_TERMS),
+    ("Rentenversicherung", Area.FINANCE, _LIFE_FIELDS, _INSURANCE_TERMS),
+    (
+        "Abo/Mitgliedschaft",
+        Area.LEISURE,
+        [
+            F("tariff", "Tarif", T.TEXT),
+            F("users", "Anzahl Nutzer", T.NUMBER),
+            F("account_email", "Konto-E-Mail", T.TEXT),
+        ],
+        _SUBSCRIPTION_TERMS,
+    ),
+    ("Sonstiges", Area.FINANCE, [], {}),
+]
+
+CHECK_RULES = [
+    {
+        "kind": CONSUMER_AUTO_RENEWAL,
+        "label": "Verbraucherverträge ab 01.03.2022",
+        "message": "Regel bitte prüfen: Verbraucherverträge ab 01.03.2022 dürfen sich nur noch "
+        "unbefristet verlängern und müssen dann mit höchstens einem Monat Frist kündbar sein.",
+        "params": {"since": "2022-03-01", "max_notice_months": 1, "exempt_areas": ["insurance"]},
+    },
+]
+
+
+def ensure_defaults(db: Session, household_id: uuid.UUID) -> None:
+    existing_types = set(
+        db.scalars(select(ContractType.name).where(ContractType.household_id == household_id))
+    )
+    for name, area, fields, terms in CONTRACT_TYPES:
+        if name not in existing_types:
+            db.add(
+                ContractType(
+                    household_id=household_id,
+                    name=name,
+                    area=area,
+                    field_definitions=[f.to_json() for f in fields],
+                    default_terms=terms,
+                )
+            )
+    existing_rules = set(
+        db.scalars(select(CheckRuleRecord.kind).where(CheckRuleRecord.household_id == household_id))
+    )
+    for rule in CHECK_RULES:
+        if rule["kind"] not in existing_rules:
+            db.add(CheckRuleRecord(household_id=household_id, **rule))
+    db.flush()
+
+
+def ensure_defaults_for_all(db: Session) -> None:
+    for household_id in db.scalars(select(Household.id)):
+        ensure_defaults(db, household_id)
+    db.commit()

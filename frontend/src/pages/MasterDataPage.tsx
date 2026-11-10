@@ -1,0 +1,226 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+
+import { del, post, put, type Session } from "../api";
+import { Select, TextInput, toText } from "../components/form";
+import { Card, PageTitle } from "../components/Layout";
+import { Button, ErrorText } from "../components/ui";
+import { useObjects, usePersons, useProviders } from "../queries";
+import { OBJECT_KIND_LABELS } from "../types";
+
+type Tab = "persons" | "providers" | "objects";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "persons", label: "Personen" },
+  { id: "providers", label: "Anbieter" },
+  { id: "objects", label: "Objekte" },
+];
+
+interface FieldSpec {
+  key: string;
+  label: string;
+  type?: "text" | "date" | "email" | "url";
+  options?: { value: string; label: string }[];
+  required?: boolean;
+}
+
+const FIELDS: Record<Tab, FieldSpec[]> = {
+  persons: [
+    { key: "name", label: "Name", required: true },
+    { key: "relationship_label", label: "Beziehung" },
+    { key: "birth_date", label: "Geburtsdatum", type: "date" },
+  ],
+  providers: [
+    { key: "name", label: "Name", required: true },
+    { key: "email", label: "E-Mail", type: "email" },
+    { key: "phone", label: "Telefon" },
+    { key: "portal_url", label: "Kundenportal", type: "url" },
+    { key: "address", label: "Anschrift" },
+    { key: "cancellation_address", label: "Kündigungsadresse" },
+    { key: "iban", label: "IBAN" },
+    { key: "creditor_id", label: "Gläubiger-ID" },
+  ],
+  objects: [
+    {
+      key: "kind",
+      label: "Typ",
+      required: true,
+      options: Object.entries(OBJECT_KIND_LABELS).map(([value, label]) => ({ value, label })),
+    },
+    { key: "label", label: "Bezeichnung", required: true },
+    { key: "identifier", label: "Kennung (Kennzeichen, Zählernummer)" },
+  ],
+};
+
+type Item = { id: string } & Record<string, string | null>;
+
+export function MasterDataPage({ session }: { session: Session }) {
+  const [tab, setTab] = useState<Tab>("persons");
+  const queries = { persons: usePersons(), providers: useProviders(), objects: useObjects() };
+  const items = (queries[tab].data ?? []) as unknown as Item[];
+  const canWrite = session.user.role !== "restricted";
+
+  return (
+    <>
+      <PageTitle>Stammdaten</PageTitle>
+      <div className="mb-4 flex gap-2">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`rounded-lg px-3 py-1.5 text-sm ${
+              tab === t.id ? "bg-ink text-white" : "border border-line bg-white"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+        <ItemList
+          key={tab}
+          tab={tab}
+          items={items}
+          isAdmin={session.user.role === "admin"}
+          canWrite={canWrite}
+        />
+      </div>
+    </>
+  );
+}
+
+function ItemList({
+  tab,
+  items,
+  isAdmin,
+  canWrite,
+}: {
+  tab: Tab;
+  items: Item[];
+  isAdmin: boolean;
+  canWrite: boolean;
+}) {
+  const client = useQueryClient();
+  const [editing, setEditing] = useState<Item | null>(null);
+  const remove = useMutation({
+    mutationFn: (id: string) => del(`/${tab}/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: [tab] }),
+  });
+  const describe = (item: Item) =>
+    tab === "objects"
+      ? [OBJECT_KIND_LABELS[item.kind as keyof typeof OBJECT_KIND_LABELS], item.identifier]
+      : tab === "providers"
+        ? [item.email, item.phone]
+        : [item.relationship_label];
+
+  return (
+    <>
+      <Card>
+        {items.length === 0 ? (
+          <p className="text-sm text-ink-soft">Noch keine Einträge.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {items.map((item) => (
+              <li key={item.id} className="flex items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{item.name ?? item.label}</p>
+                  <p className="truncate text-xs text-ink-soft">
+                    {describe(item).filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                {canWrite && (
+                  <button className="text-xs underline" onClick={() => setEditing(item)}>
+                    bearbeiten
+                  </button>
+                )}
+                {isAdmin && (
+                  <button
+                    className="text-xs text-red-700 underline"
+                    onClick={() => {
+                      if (confirm("Eintrag löschen?")) remove.mutate(item.id);
+                    }}
+                  >
+                    löschen
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <ErrorText error={remove.error} />
+      </Card>
+      {canWrite && (
+        <ItemForm
+          key={editing?.id ?? "new"}
+          tab={tab}
+          item={editing}
+          onDone={() => setEditing(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function ItemForm({ tab, item, onDone }: { tab: Tab; item: Item | null; onDone: () => void }) {
+  const client = useQueryClient();
+  const fields = FIELDS[tab];
+  const initial = Object.fromEntries(fields.map((f) => [f.key, item?.[f.key] ?? null]));
+  if (tab === "objects" && !initial.kind) initial.kind = "vehicle";
+  const [values, setValues] = useState<Record<string, string | null>>(initial);
+
+  const save = useMutation({
+    mutationFn: () => {
+      // Keep fields that this form does not show (e.g. a person's linked login).
+      const body = { ...(item ?? {}), ...values };
+      return item ? put(`/${tab}/${item.id}`, body) : post(`/${tab}`, body);
+    },
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: [tab] });
+      setValues(Object.fromEntries(fields.map((f) => [f.key, null])));
+      onDone();
+    },
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    save.mutate();
+  }
+
+  return (
+    <Card title={item ? "Bearbeiten" : "Neu anlegen"}>
+      <form onSubmit={submit} className="space-y-3">
+        <ErrorText error={save.error} />
+        {fields.map((f) =>
+          f.options ? (
+            <Select
+              key={f.key}
+              label={f.label}
+              value={values[f.key]}
+              onChange={(v) => setValues({ ...values, [f.key]: v })}
+              options={f.options}
+            />
+          ) : (
+            <TextInput
+              key={f.key}
+              label={f.label}
+              type={f.type}
+              required={f.required}
+              value={values[f.key]}
+              onChange={(v) => setValues({ ...values, [f.key]: toText(v) })}
+            />
+          ),
+        )}
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={save.isPending}>
+            Speichern
+          </Button>
+          {item && (
+            <Button type="button" variant="link" onClick={onDone}>
+              Abbrechen
+            </Button>
+          )}
+        </div>
+      </form>
+    </Card>
+  );
+}

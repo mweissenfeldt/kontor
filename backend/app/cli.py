@@ -1,6 +1,7 @@
 """Administrative commands.
 
     python -m app.cli create-admin --email marco@example.org --name "Marco" --household "Familie"
+    python -m app.cli seed   # add missing default contract types and check rules
 
 The password is asked for interactively. The second factor is set up at the
 first login in the web app.
@@ -15,6 +16,7 @@ from sqlalchemy import func, select
 from app.db import SessionLocal
 from app.models import Household, Role, User
 from app.services import security
+from app.services.defaults import ensure_defaults, ensure_defaults_for_all
 
 
 def create_admin(email: str, name: str, household_name: str) -> None:
@@ -32,6 +34,7 @@ def create_admin(email: str, name: str, household_name: str) -> None:
             household = Household(name=household_name)
             db.add(household)
             db.flush()
+            ensure_defaults(db, household.id)
         db.add(
             User(
                 household_id=household.id,
@@ -52,10 +55,14 @@ def main() -> None:
     admin.add_argument("--email", required=True)
     admin.add_argument("--name", required=True)
     admin.add_argument("--household", required=True)
+    sub.add_parser("seed", help="Standard-Vertragsarten und Prüfregeln ergänzen")
     args = parser.parse_args()
 
     if args.command == "create-admin":
         create_admin(args.email, args.name, args.household)
+    elif args.command == "seed":
+        with SessionLocal() as db:
+            ensure_defaults_for_all(db)
 
 
 if __name__ == "__main__":

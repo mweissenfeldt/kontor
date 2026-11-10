@@ -1,0 +1,182 @@
+"""Derived contract values: current price, deadline, hints, audit trail."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.domain import checks, deadlines
+from app.models import AuditLog, CheckRuleRecord, Contract, ContractType, Deadline, PricePeriod
+from app.models.contracts import DeadlineKind, DeadlineStatus, PriceKind
+
+# Price kinds that make up the monthly cost; unit prices need a consumption first.
+_FIXED_KINDS = (PriceKind.PREMIUM, PriceKind.INSTALLMENT, PriceKind.BASE_PRICE)
+
+# Scalar contract fields recorded in the audit log.
+AUDITED_FIELDS = (
+    "title",
+    "provider_id",
+    "contract_type_id",
+    "contract_number",
+    "customer_number",
+    "holder_person_id",
+    "status",
+    "start_date",
+    "min_term_months",
+    "renewal_months",
+    "notice_amount",
+    "notice_unit",
+    "notice_basis",
+    "cancelled_to",
+    "contract_date",
+    "payment_frequency_months",
+    "payment_method",
+    "mandate_reference",
+    "responsible_user_id",
+    "is_private",
+    "notes",
+    "custom_fields",
+)
+
+
+def terms_of(contract: Contract) -> deadlines.ContractTerms:
+    notice = (
+        deadlines.Notice(contract.notice_amount, contract.notice_unit)
+        if contract.notice_amount and contract.notice_unit
+        else None
+    )
+    return deadlines.ContractTerms(
+        start=contract.start_date,
+        min_term_months=contract.min_term_months or 0,
+        renewal_months=contract.renewal_months,
+        notice=notice,
+        basis=contract.notice_basis,
+        cancelled_to=contract.cancelled_to,
+    )
+
+
+def current_prices(prices: list[PricePeriod], today: date) -> list[PricePeriod]:
+    """Latest valid price per kind."""
+    latest: dict[PriceKind, PricePeriod] = {}
+    for price in sorted(prices, key=lambda p: p.valid_from):
+        if price.valid_from <= today:
+            latest[price.kind] = price
+    return list(latest.values())
+
+
+def monthly_cost(prices: list[PricePeriod], today: date) -> Decimal | None:
+    fixed = [p for p in current_prices(prices, today) if p.kind in _FIXED_KINDS]
+    if not fixed:
+        return None
+    total = sum((p.amount / p.interval_months for p in fixed), Decimal(0))
+    return total.quantize(Decimal("0.01"))
+
+
+@dataclass
+class Derived:
+    deadline: deadlines.DeadlineResult
+    monthly_cost: Decimal | None
+    cost_of_inaction: Decimal | None
+    hints: list[str]
+
+
+def derive(
+    contract: Contract,
+    contract_type: ContractType | None,
+    rules: list[CheckRuleRecord],
+    today: date,
+) -> Derived:
+    terms = terms_of(contract)
+    result = deadlines.compute_deadline(terms, today)
+    monthly = monthly_cost(contract.prices, today)
+    inaction = (
+        deadlines.cost_of_inaction(monthly, 1, contract.renewal_months)
+        if monthly is not None and result.last_cancellation_day is not None
+        else None
+    )
+    facts = checks.ContractFacts(
+        contract_date=contract.contract_date,
+        start=contract.start_date,
+        renewal_months=contract.renewal_months,
+        notice=terms.notice,
+        area=contract_type.area if contract_type else None,
+    )
+    domain_rules = [
+        checks.CheckRule(r.kind, r.label, r.message, r.params, r.enabled) for r in rules
+    ]
+    return Derived(result, monthly, inaction, checks.evaluate(domain_rules, facts))
+
+
+def sync_calculated_deadline(db: Session, contract: Contract, today: date) -> None:
+    """Keep exactly one calculated cancellation deadline per contract."""
+    result = deadlines.compute_deadline(terms_of(contract), today)
+    existing = db.scalar(
+        select(Deadline).where(
+            Deadline.contract_id == contract.id,
+            Deadline.kind == DeadlineKind.CANCELLATION,
+            Deadline.is_calculated.is_(True),
+        )
+    )
+    if result.last_cancellation_day is None:
+        if existing is not None:
+            db.delete(existing)
+        return
+    if existing is None:
+        existing = Deadline(
+            contract_id=contract.id, kind=DeadlineKind.CANCELLATION, is_calculated=True
+        )
+        db.add(existing)
+    if existing.due_date != result.last_cancellation_day:
+        existing.status = DeadlineStatus.OPEN
+    existing.due_date = result.last_cancellation_day
+    existing.rule = result.rule
+
+
+def snapshot(contract: Contract) -> dict[str, object]:
+    return {field: getattr(contract, field) for field in AUDITED_FIELDS}
+
+
+def _text(value: object) -> str | None:
+    return None if value is None else str(value)
+
+
+def audit(
+    db: Session,
+    household_id: uuid.UUID,
+    user_id: uuid.UUID,
+    entity: str,
+    entity_id: uuid.UUID,
+    before: dict[str, object] | None,
+    after: dict[str, object] | None,
+) -> None:
+    """One audit row per changed field; creation and deletion as a single row."""
+    if before is None or after is None:
+        db.add(
+            AuditLog(
+                household_id=household_id,
+                user_id=user_id,
+                entity=entity,
+                entity_id=entity_id,
+                field=None,
+                old_value=None,
+                new_value="angelegt" if before is None else "gelöscht",
+            )
+        )
+        return
+    for field, old in before.items():
+        new = after.get(field)
+        if old != new:
+            db.add(
+                AuditLog(
+                    household_id=household_id,
+                    user_id=user_id,
+                    entity=entity,
+                    entity_id=entity_id,
+                    field=field,
+                    old_value=_text(old),
+                    new_value=_text(new),
+                )
+            )

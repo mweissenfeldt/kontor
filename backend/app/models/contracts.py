@@ -331,3 +331,16 @@ class AuditLog(IdMixin, HouseholdMixin, Base):
     at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
+
+
+class CheckRuleRecord(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    """Adjustable check rule (logic per `kind` in app.domain.checks)."""
+
+    __tablename__ = "check_rule"
+    __table_args__ = (UniqueConstraint("household_id", "kind"),)
+
+    kind: Mapped[str] = mapped_column(String(50))
+    label: Mapped[str] = mapped_column(String(200))
+    message: Mapped[str] = mapped_column(Text)
+    params: Mapped[dict] = mapped_column(JSONB, default=dict)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
