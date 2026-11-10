@@ -11,6 +11,7 @@ import { ContractsPage } from "./pages/ContractsPage";
 import { CostsPage } from "./pages/CostsPage";
 import { DeadlinesPage } from "./pages/DeadlinesPage";
 import { EnrollPage } from "./pages/EnrollPage";
+import { IntakePage } from "./pages/IntakePage";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { MasterDataPage } from "./pages/MasterDataPage";
@@ -36,6 +37,7 @@ function App() {
           element={<ContractsPage canCreate={session.user.role !== "restricted"} />}
         />
         <Route path="/vertraege/neu" element={<ContractFormPage session={session} />} />
+        <Route path="/vertraege/aus-dokument" element={<IntakePage />} />
         <Route path="/vertraege/:id" element={<ContractFormPage session={session} />} />
         <Route path="/termine" element={<DeadlinesPage />} />
         <Route path="/kosten" element={<CostsPage />} />

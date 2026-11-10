@@ -9,6 +9,7 @@ from app.api import (
     contracts,
     documents,
     extractions,
+    intake,
     integrations,
     master_data,
     planning,
@@ -41,6 +42,7 @@ app.include_router(planning.router)
 app.include_router(views.router)
 app.include_router(documents.router)
 app.include_router(extractions.router)
+app.include_router(intake.router)
 app.include_router(integrations.router)
 
 

@@ -1,14 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Bookmark,
-  Columns3,
-  FileStack,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Bookmark, Columns3, FileStack, FileUp, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -255,13 +246,22 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
         description="Alle Verträge des Haushalts mit Kosten und Kündigungstag."
         action={
           canCreate && (
-            <Link
-              to="/vertraege/neu"
-              className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-[15px] font-medium text-white hover:bg-accent-ink"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2} />
-              Neuer Vertrag
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/vertraege/aus-dokument"
+                className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface px-4 py-2.5 text-[15px] font-medium hover:border-accent/50"
+              >
+                <FileUp className="h-4 w-4 text-accent" strokeWidth={2} />
+                Aus Dokument anlegen
+              </Link>
+              <Link
+                to="/vertraege/neu"
+                className="inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2.5 text-[15px] font-medium text-white hover:bg-accent-ink"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2} />
+                Neuer Vertrag
+              </Link>
+            </div>
           )
         }
       >

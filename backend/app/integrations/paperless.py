@@ -112,6 +112,18 @@ class PaperlessClient:
         res = self._get(f"/api/documents/{document_id}/thumb/")
         return res.content, res.headers.get("content-type", "image/webp")
 
+    def tagged(self, tag: str, limit: int = 50) -> list[PaperlessDocument]:
+        """Documents carrying a tag (e.g. "vertrag-neu"), newest first."""
+        results = self._get(
+            "/api/documents/", tags__name__iexact=tag, page_size=limit, ordering="-created"
+        ).json()["results"]
+        return [
+            PaperlessDocument(
+                r["id"], r.get("title") or "", r.get("created"), r.get("correspondent")
+            )
+            for r in results
+        ]
+
     def search(self, query: str, limit: int = 15) -> list[PaperlessDocument]:
         results = self._get(
             "/api/documents/", query=query, page_size=limit, ordering="-created"

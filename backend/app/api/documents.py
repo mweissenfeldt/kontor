@@ -26,7 +26,7 @@ from app.api.contracts import Context
 from app.api.deps import CurrentUser, DbSession
 from app.config import get_settings
 from app.integrations.paperless import PaperlessClient, PaperlessError
-from app.models import Contract, Document, SyncJob, User
+from app.models import Contract, Document, Role, SyncJob, User
 from app.models.contracts import DocumentRole, SyncKind
 from app.services import contracts as svc
 from app.services import sync
@@ -87,6 +87,21 @@ def _contract(db: DbSession, user: User, contract_id: uuid.UUID, edit: bool = Fa
     if edit and not can_edit(user, contract, ctx.person_ids):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Berechtigung")
     return contract
+
+
+def document_access(
+    db: DbSession, user: User, document_id: uuid.UUID, edit: bool = False
+) -> tuple[Document, Contract | None]:
+    """Document with its contract; intake documents (no contract yet) are visible to
+    everyone in the household who may create contracts."""
+    document = db.get(Document, document_id)
+    if document is None or document.household_id != user.household_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dokument nicht gefunden")
+    if document.contract_id is not None:
+        return document, _contract(db, user, document.contract_id, edit=edit)
+    if user.role == Role.RESTRICTED:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dokument nicht gefunden")
+    return document, None
 
 
 def _out(db: DbSession, document: Document) -> DocumentOut:
@@ -169,6 +184,7 @@ async def upload_document(
     except PaperlessError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Paperless: {exc}") from exc
     document = Document(
+        household_id=contract.household_id,
         contract_id=contract.id,
         paperless_task_id=task_id,
         title=title,
@@ -199,6 +215,7 @@ def link_document(
             status.HTTP_404_NOT_FOUND, "Dokument in Paperless nicht gefunden"
         ) from exc
     document = Document(
+        household_id=contract.household_id,
         contract_id=contract.id,
         paperless_id=found.id,
         title=found.title,
@@ -225,10 +242,9 @@ def unlink_document(document_id: uuid.UUID, user: CurrentUser, db: DbSession):
 
 @router.get("/documents/{document_id}/thumb")
 def thumbnail(document_id: uuid.UUID, user: CurrentUser, db: DbSession, paperless: Paperless):
-    document = db.get(Document, document_id)
-    if document is None or document.contract_id is None or document.paperless_id is None:
+    document, _ = document_access(db, user, document_id)
+    if document.paperless_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Keine Vorschau")
-    _contract(db, user, document.contract_id)
     try:
         content, media_type = paperless.thumbnail(document.paperless_id)
     except PaperlessError as exc:
@@ -236,6 +252,22 @@ def thumbnail(document_id: uuid.UUID, user: CurrentUser, db: DbSession, paperles
     return Response(
         content, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"}
     )
+
+
+class TextOut(BaseModel):
+    text: str
+
+
+@router.get("/documents/{document_id}/text", response_model=TextOut)
+def document_text(document_id: uuid.UUID, user: CurrentUser, db: DbSession, paperless: Paperless):
+    """Recognised text, so the review can show where a value was found."""
+    document, _ = document_access(db, user, document_id)
+    if document.paperless_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Kein Text")
+    try:
+        return TextOut(text=paperless.content(document.paperless_id))
+    except PaperlessError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Paperless: {exc}") from exc
 
 
 @router.get("/paperless/search", response_model=list[SearchHit])
@@ -247,11 +279,7 @@ def search(q: str, user: CurrentUser, db: DbSession, paperless: Paperless):
     except PaperlessError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Paperless: {exc}") from exc
     linked = set(
-        db.scalars(
-            select(Document.paperless_id)
-            .join(Contract, Document.contract_id == Contract.id)
-            .where(Contract.household_id == user.household_id)
-        )
+        db.scalars(select(Document.paperless_id).where(Document.household_id == user.household_id))
     )
     return [
         SearchHit(paperless_id=h.id, title=h.title, created=h.created, linked=h.id in linked)

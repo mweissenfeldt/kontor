@@ -19,12 +19,12 @@ from sqlalchemy.orm import Session
 
 from app.api.contracts import Context
 from app.api.deps import CurrentUser, DbSession
-from app.api.documents import Paperless, _contract
+from app.api.documents import Paperless, document_access
 from app.config import get_settings
 from app.db import SessionLocal
 from app.integrations.llm import Extractor
 from app.integrations.paperless import PaperlessClient
-from app.models import Contract, Document, Extraction
+from app.models import Contract, Extraction
 from app.models.contracts import ExtractionStatus
 from app.services import extraction as service
 
@@ -70,6 +70,15 @@ class ExtractionOut(BaseModel):
     created_at: datetime
     accepted_at: datetime | None
     fields: list[FieldOut]
+    # Intake: household member whose name appears in the document.
+    holder_name: str | None = None
+
+
+class StartIn(BaseModel):
+    # Intake only: read the fields of this type instead of letting the model choose.
+    contract_type_id: uuid.UUID | None = None
+    # False keeps the document text in the own network (no Claude API fallback).
+    allow_cloud: bool = True
 
 
 class ApplyIn(BaseModel):
@@ -83,14 +92,10 @@ class ApplyOut(BaseModel):
 
 
 def _document(db: DbSession, user, document_id: uuid.UUID, edit: bool = False):
-    document = db.get(Document, document_id)
-    if document is None or document.contract_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dokument nicht gefunden")
-    contract = _contract(db, user, document.contract_id, edit=edit)
-    return document, contract
+    return document_access(db, user, document_id, edit=edit)
 
 
-def _out(db: Session, extraction: Extraction, contract: Contract) -> ExtractionOut:
+def _out(db: Session, extraction: Extraction, contract: Contract | None) -> ExtractionOut:
     fields = []
     if extraction.status == ExtractionStatus.DONE:
         for d in service.diffs(db, extraction, contract, date.today()):
@@ -117,6 +122,9 @@ def _out(db: Session, extraction: Extraction, contract: Contract) -> ExtractionO
         created_at=extraction.created_at,
         accepted_at=extraction.accepted_at,
         fields=fields,
+        holder_name=((extraction.suggested_fields or {}).get(service.HOLDER_KEY) or {}).get(
+            "value"
+        ),
     )
 
 
@@ -125,9 +133,17 @@ def _run(
     extraction_id: uuid.UUID,
     paperless: PaperlessClient,
     extractors: list[Extractor],
+    contract_type_id: uuid.UUID | None = None,
 ) -> None:
     with factory() as db:
-        service.run(db, extraction_id, paperless, extractors, get_settings().extraction_threshold)
+        service.run(
+            db,
+            extraction_id,
+            paperless,
+            extractors,
+            get_settings().extraction_threshold,
+            contract_type_id,
+        )
 
 
 @router.post(
@@ -143,8 +159,12 @@ def start_extraction(
     extractors: Extractors,
     factory: SessionFactory,
     background: BackgroundTasks,
+    data: StartIn | None = None,
 ):
+    data = data or StartIn()
     document, contract = _document(db, user, document_id, edit=True)
+    if not data.allow_cloud:
+        extractors = [e for e in extractors if not e.name.startswith("claude:")]
     if not extractors:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Kein Sprachmodell angebunden")
     if document.paperless_id is None:
@@ -163,7 +183,7 @@ def start_extraction(
         running.error = "Abgebrochen (Server wurde neu gestartet)"
     extraction = service.start(db, user, document)
     db.commit()
-    background.add_task(_run, factory, extraction.id, paperless, extractors)
+    background.add_task(_run, factory, extraction.id, paperless, extractors, data.contract_type_id)
     return _out(db, extraction, contract)
 
 
@@ -185,6 +205,11 @@ def apply_extraction(extraction_id: uuid.UUID, data: ApplyIn, user: CurrentUser,
     if extraction is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Auslesung nicht gefunden")
     _, contract = _document(db, user, extraction.document_id, edit=True)
+    if contract is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Dokument gehört noch zu keinem Vertrag; bitte Vertrag anlegen",
+        )
     if extraction.status != ExtractionStatus.DONE:
         raise HTTPException(status.HTTP_409_CONFLICT, "Auslesung ist nicht abgeschlossen")
     try:

@@ -344,4 +344,21 @@ export interface Extraction {
   created_at: string;
   accepted_at: string | null;
   fields: ExtractionField[];
+  holder_name: string | null;
+}
+
+export interface IntakeDocument {
+  id: string;
+  title: string | null;
+  paperless_id: number | null;
+  pending: boolean;
+  created_at: string;
+  extraction_status: "running" | "done" | "failed" | null;
+}
+
+export interface IntakeOverview {
+  documents: IntakeDocument[];
+  tagged: { paperless_id: number; title: string; created: string | null }[];
+  tag: string;
+  tag_error: string | null;
 }

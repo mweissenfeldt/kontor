@@ -421,10 +421,14 @@ def parse_response(targets: list[Target], data: dict, document: str) -> list[Sug
         except (TypeError, ValueError):
             confidence = 0.0
         verified = _found_in(source, document)
+        note = None
         if value is None:
             confidence = 0.0
         elif not verified:
             confidence = min(confidence, UNVERIFIED_CONFIDENCE)
+        elif (problem := quote_problem(target, value, source)) is not None:
+            confidence = min(confidence, UNVERIFIED_CONFIDENCE)
+            note = problem
         result.append(
             Suggestion(
                 key=target.key,
@@ -434,9 +438,53 @@ def parse_response(targets: list[Target], data: dict, document: str) -> list[Sug
                 source_text=source,
                 confidence=confidence,
                 verified=verified,
+                note=note,
             )
         )
     return check_dates(targets, result)
+
+
+VALUE_NOT_IN_QUOTE = "Wert steht nicht in der Fundstelle"
+NAME_NOT_IN_QUOTE = "Feldname steht nicht in der Fundstelle"
+
+
+def _dates_in(text: str) -> set[str]:
+    found = {
+        d
+        for d in (
+            parse_date(m.group(0)) for m in re.finditer(r"\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}", text)
+        )
+        if d
+    }
+    found |= set(re.findall(r"\d{4}-\d{2}-\d{2}", text))
+    return found
+
+
+def _amounts_in(text: str) -> set[str]:
+    return {a for a in (parse_money(m.group(0)) for m in re.finditer(r"\d[\d.,]*\d|\d", text)) if a}
+
+
+def quote_problem(target: Target, value: object, quote: str | None) -> str | None:
+    """Why the quote does not back the value, or None.
+
+    Dates and amounts must appear in the quote itself; otherwise the model has
+    computed or borrowed them ("Laufzeit 48 Monate" → a date). Type-specific
+    amounts also need their name in the quote, so "Gesamtbetrag" is not taken
+    for "Restwert".
+    """
+    if not quote:
+        return None
+    if target.type == FieldType.DATE and str(value) not in _dates_in(quote):
+        return VALUE_NOT_IN_QUOTE
+    if target.type == FieldType.MONEY:
+        if str(value) not in _amounts_in(quote):
+            return VALUE_NOT_IN_QUOTE
+        if target.key.startswith(CUSTOM_PREFIX):
+            words = [w for w in re.findall(r"[a-zäöüß]{4,}", target.label.lower())]
+            low = quote.lower()
+            if words and not any(w[:5] in low for w in words):
+                return NAME_NOT_IN_QUOTE
+    return None
 
 
 IMPLAUSIBLE_DATE = "Datum liegt nicht nach Vertragsdatum oder -beginn"
@@ -543,3 +591,59 @@ def compare(
             status = DiffStatus.DIFFERS
         diffs.append(FieldDiff(target.key, target.label, stored, suggestion, status))
     return diffs
+
+
+# --- new contracts from a document ------------------------------------------------
+
+TYPE_KEY = "contract_type"
+
+
+def classification_target(type_names: list[str]) -> Target:
+    """Lets the model pick one of the household's contract types."""
+    return Target(
+        TYPE_KEY,
+        "Vertragsart",
+        FieldType.SELECT,
+        "Art des Vertrags; genau einer der erlaubten Werte",
+        tuple(type_names),
+    )
+
+
+def type_from(suggestions: list[Suggestion], types: dict[str, object]) -> object | None:
+    """The chosen contract type (value of `types`) or None."""
+    for s in suggestions:
+        if s.key == TYPE_KEY and s.value is not None:
+            return types.get(str(s.value))
+    return None
+
+
+def _name_parts(name: str) -> list[str]:
+    return [p for p in re.split(r"[\s,]+", name.lower()) if len(p) > 1]
+
+
+def match_person(text: str, names: list[str]) -> str | None:
+    """Household member named in the document; first and last name must both appear.
+
+    Requiring every part of the name keeps "Familie Weissenfeldt" from deciding
+    between two people with the same last name. With several matches, the name
+    found most often wins; a tie decides nothing.
+    """
+    low = text.lower()
+    hits: dict[str, int] = {}
+    for name in names:
+        parts = _name_parts(name)
+        if len(parts) < 2:
+            continue
+        if all(re.search(rf"\b{re.escape(p)}\b", low) for p in parts):
+            hits[name] = min(len(re.findall(rf"\b{re.escape(p)}\b", low)) for p in parts)
+    if not hits:
+        return None
+    ranked = sorted(hits.items(), key=lambda kv: kv[1], reverse=True)
+    if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
+        return None
+    return ranked[0][0]
+
+
+def suggest_title(provider: str | None, type_name: str | None) -> str:
+    parts = [p for p in (provider, type_name) if p]
+    return " – ".join(parts) if parts else "Neuer Vertrag"

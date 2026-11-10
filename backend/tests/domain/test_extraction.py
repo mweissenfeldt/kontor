@@ -225,3 +225,87 @@ def test_end_date_without_reference_dates_is_left_alone():
     data = {"custom_fields.return_date": field_("2023-03-01", "Rückgabe 01.03.2023")}
     s = parse_response(targets, data, "Rückgabe 01.03.2023")[-1]
     assert s.note is None and s.confidence == 0.9
+
+
+# --- new contracts from a document ------------------------------------------------
+
+from app.domain.extraction import (  # noqa: E402
+    TYPE_KEY,
+    classification_target,
+    match_person,
+    suggest_title,
+    type_from,
+)
+
+
+def test_classification_target_offers_household_types():
+    target = classification_target(["Hausrat", "Leasing/Finanzierung", "Strom"])
+    assert target.key == TYPE_KEY
+    assert target.options == ("Hausrat", "Leasing/Finanzierung", "Strom")
+
+
+def test_type_from_suggestion_matches_case_insensitively():
+    types = {"Leasing/Finanzierung": 1, "Hausrat": 2}
+    data = {TYPE_KEY: field_("leasing/finanzierung", "Leasingvertrag", 0.9)}
+    suggestions = parse_response([classification_target(list(types))], data, "Leasingvertrag")
+    assert suggestions[0].value == "Leasing/Finanzierung"
+    assert type_from(suggestions, types) == 1
+    assert type_from([], types) is None
+
+
+def test_match_person_finds_household_member_in_text():
+    text = "Leasingnehmer\nName: Weissenfeldt\nVorname: Marco\nfür Herr Marco Weissenfeldt"
+    assert match_person(text, ["Anna Muster", "Marco Weissenfeldt"]) == "Marco Weissenfeldt"
+    assert (
+        match_person("Weissenfeldt, Anna", ["Anna Muster", "Marco"])
+        == "Anna Muster"
+    )
+    assert match_person("keine Namen", ["Marco Weissenfeldt"]) is None
+    # A shared last name alone decides nothing.
+    assert (
+        match_person("Familie Weissenfeldt", ["Anna Muster", "Marco Weissenfeldt"]) is None
+    )
+
+
+def test_suggest_title():
+    assert (
+        suggest_title("CA Auto Bank", "Leasing/Finanzierung")
+        == "CA Auto Bank – Leasing/Finanzierung"
+    )
+    assert suggest_title(None, "Hausrat") == "Hausrat"
+    assert suggest_title("Telekom", None) == "Telekom"
+    assert suggest_title(None, None) == "Neuer Vertrag"
+
+
+def test_computed_date_not_in_quote_is_flagged():
+    targets = targets_for([{"key": "term_end", "type": "date", "label": "Laufzeitende"}])
+    text = "Laufzeit des Kreditvertrags 48 Monate"
+    data = {"custom_fields.term_end": field_("2026-08-17", "Laufzeit des Kreditvertrags 48 Monate")}
+    s = parse_response(targets, data, text)[-1]
+    assert s.confidence == UNVERIFIED_CONFIDENCE
+    assert s.note == "Wert steht nicht in der Fundstelle"
+
+
+def test_money_in_quote_passes_and_missing_money_is_flagged():
+    targets = targets_for([])
+    text = "Leasingrate monatlich inkl. MwSt. 497,71 EUR"
+    ok = parse_response(targets, {"price_amount": field_("497.71", text)}, text)
+    assert next(s for s in ok if s.key == "price_amount").note is None
+    bad = parse_response(targets, {"price_amount": field_("584.42", text)}, text)
+    assert next(s for s in bad if s.key == "price_amount").note is not None
+
+
+def test_type_money_field_needs_its_name_in_the_quote():
+    targets = targets_for(
+        LEASING + [{"key": "residual_value", "type": "money", "label": "Restwert"}]
+    )
+    text = "Gesamtbetrag 28.890,08 EUR\n48 monatliche Gesamtraten in Höhe von jeweils 497,71 EUR"
+    data = {
+        "custom_fields.residual_value": field_("28890.08", "Gesamtbetrag 28.890,08 EUR"),
+        "custom_fields.rate": field_(
+            "497.71", "48 monatliche Gesamtraten in Höhe von jeweils 497,71 EUR"
+        ),
+    }
+    by_key = {s.key: s for s in parse_response(targets, data, text)}
+    assert by_key["custom_fields.residual_value"].note == "Feldname steht nicht in der Fundstelle"
+    assert by_key["custom_fields.rate"].note is None

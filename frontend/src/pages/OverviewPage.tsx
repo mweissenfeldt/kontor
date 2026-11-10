@@ -8,6 +8,7 @@ import { daysPhrase, LIGHT, TrafficLight } from "../components/TrafficLight";
 import { EmptyState } from "../components/ui";
 import { useActivity, useContracts, useIntegrationStatus } from "../queries";
 import { AREA_LABELS, type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
+import { IntakeHint } from "./IntakePage";
 
 const DAY = 86_400_000;
 const HORIZON_DAYS = 365;
@@ -132,6 +133,13 @@ export function OverviewPage({ session }: { session: Session }) {
               {integrations.data?.failed_jobs[0]?.last_error && `Letzter Fehler: ${integrations.data.failed_jobs[0].last_error}`}
             </p>
           )}
+          <IntakeHint
+            enabled={
+              session.user.role !== "restricted" &&
+              !!integrations.data?.paperless &&
+              (integrations.data?.models.length ?? 0) > 0
+            }
+          />
           {care.length === 0 ? (
             <p className="text-sm text-muted">Alle Verträge sind vollständig.</p>
           ) : (

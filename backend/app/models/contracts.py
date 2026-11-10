@@ -292,12 +292,12 @@ class Decision(IdMixin, Base):
     follow_up_on: Mapped[date | None] = mapped_column(Date)
 
 
-class Document(IdMixin, TimestampMixin, Base):
+class Document(IdMixin, TimestampMixin, HouseholdMixin, Base):
     __tablename__ = "document"
 
     contract_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("contract.id", ondelete="CASCADE"), index=True
-    )
+    )  # empty while the document waits in the intake ("Aus Dokument anlegen")
     # Set once Paperless has consumed the upload; until then only the task id is known.
     paperless_id: Mapped[int | None] = mapped_column(Integer, index=True)
     paperless_task_id: Mapped[str | None] = mapped_column(String(64))

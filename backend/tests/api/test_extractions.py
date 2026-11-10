@@ -87,7 +87,13 @@ def setup(client, db, admin):
         f"/api/contracts/{contract['id']}/prices",
         json={"valid_from": "2023-04-01", "amount": "584.42", "interval_months": 1},
     )
-    document = Document(contract_id=contract["id"], paperless_id=41, role="contract", title="LV")
+    document = Document(
+        household_id=admin.household_id,
+        contract_id=contract["id"],
+        paperless_id=41,
+        role="contract",
+        title="LV",
+    )
     db.add(document)
     db.commit()
     return models, contract, document

@@ -9,7 +9,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, post } from "../api";
 import { Card } from "../components/Layout";
@@ -23,7 +23,7 @@ import {
   formatMoney,
 } from "../types";
 
-const UNSURE = 0.6;
+export const UNSURE = 0.6;
 
 const UNITS: Record<string, string> = {
   days: "Tage",
@@ -33,7 +33,7 @@ const UNITS: Record<string, string> = {
 const MONEY_KEYS = new Set(["price_amount"]);
 const DATE_KEYS = new Set(["contract_date", "start_date"]);
 
-function show(
+export function show(
   field: ExtractionField,
   value: ExtractionField["value"] | ExtractionField["current"],
 ) {
@@ -64,7 +64,7 @@ function show(
   return text;
 }
 
-function modelName(model: string) {
+export function modelName(model: string) {
   if (model.startsWith("claude:")) return "Claude";
   return model.replace(/^ollama:/, "") + " (Ollama)";
 }
@@ -207,7 +207,7 @@ export function ExtractionReview({
   );
 }
 
-function preselected(f: ExtractionField) {
+export function preselected(f: ExtractionField) {
   return f.status === "new" && f.verified && f.confidence >= UNSURE;
 }
 
@@ -221,6 +221,7 @@ function FieldList({
   documentId: string;
 }) {
   const client = useQueryClient();
+  const [quote, setQuote] = useState<string | null>(null);
   const groups = useMemo(() => {
     const by = (s: ExtractionField["status"]) =>
       extraction.fields.filter((f) => f.status === s);
@@ -268,6 +269,7 @@ function FieldList({
 
   return (
     <div className="space-y-6">
+      {quote && <SourceText documentId={documentId} quote={quote} onClose={() => setQuote(null)} />}
       {apply.isSuccess && (
         <p className="flex items-center gap-2 rounded-[var(--radius-control)] bg-ok/10 p-3 text-sm">
           <Check className="h-4 w-4 text-ok" />
@@ -295,6 +297,7 @@ function FieldList({
               field={f}
               checked={chosen.has(f.key)}
               onToggle={() => toggle(f.key)}
+              onShowSource={setQuote}
             />
           ))}
         </Group>
@@ -310,6 +313,7 @@ function FieldList({
               field={f}
               checked={chosen.has(f.key)}
               onToggle={() => toggle(f.key)}
+              onShowSource={setQuote}
             />
           ))}
         </Group>
@@ -378,7 +382,7 @@ function FieldList({
   );
 }
 
-function Group({
+export function Group({
   title,
   hint,
   children,
@@ -398,14 +402,18 @@ function Group({
   );
 }
 
-function Row({
+export function Row({
   field,
   checked,
   onToggle,
+  onShowSource,
+  withCurrent = true,
 }: {
   field: ExtractionField;
   checked: boolean;
   onToggle: () => void;
+  onShowSource?: (quote: string) => void;
+  withCurrent?: boolean;
 }) {
   const unsure = field.confidence < UNSURE;
   return (
@@ -428,11 +436,13 @@ function Row({
             </span>
           )}
         </span>
-        <span className="col-start-2 grid grid-cols-2 gap-4 text-sm">
-        <span>
-          <span className="block text-xs text-muted">In Kontor</span>
-          {show(field, field.current)}
-        </span>
+        <span className={`col-start-2 grid gap-4 text-sm ${withCurrent ? "grid-cols-2" : ""}`}>
+        {withCurrent && (
+          <span>
+            <span className="block text-xs text-muted">In Kontor</span>
+            {show(field, field.current)}
+          </span>
+        )}
         <span>
           <span className="block text-xs text-muted">Im Dokument</span>
           <span className="font-medium">{show(field, field.value)}</span>
@@ -440,6 +450,18 @@ function Row({
             <span className="mt-1 block text-xs text-muted">
               „{field.source_text}“
               {!field.verified && " · Stelle nicht im Text gefunden"}
+              {field.verified && onShowSource && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onShowSource(field.source_text!);
+                  }}
+                  className="ml-1 font-medium text-accent-ink hover:underline"
+                >
+                  im Text zeigen
+                </button>
+              )}
             </span>
           )}
           {field.note && (
@@ -475,5 +497,64 @@ export function ExtractionBadge({ documentId }: { documentId: string }) {
       <Sparkles className="h-3 w-3" />
       {open ? `${open} Abweichung${open === 1 ? "" : "en"}` : "abgeglichen"}
     </span>
+  );
+}
+
+function findQuote(text: string, quote: string): [number, number] | null {
+  // OCR text and quote differ in whitespace; match on a whitespace-tolerant pattern.
+  const words = quote.trim().split(/\s+/).slice(0, 12).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (words.length === 0) return null;
+  const match = new RegExp(words.join("\\s+"), "i").exec(text);
+  return match ? [match.index, match.index + match[0].length] : null;
+}
+
+/** Recognised text of the document with the quoted passage marked. */
+export function SourceText({ documentId, quote, onClose }: { documentId: string; quote: string; onClose: () => void }) {
+  const text = useQuery({
+    queryKey: ["document-text", documentId],
+    queryFn: () => api<{ text: string }>(`/documents/${documentId}/text`),
+    staleTime: Infinity,
+  });
+  const mark = useRef<HTMLElement>(null);
+  const range = text.data ? findQuote(text.data.text, quote) : null;
+  useEffect(() => {
+    mark.current?.scrollIntoView({ block: "center" });
+  }, [range?.[0], text.data]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 p-0 sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-label="Fundstelle im Dokument"
+        className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-t-[var(--radius-panel)] bg-surface shadow-xl sm:rounded-[var(--radius-panel)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+          <h2 className="text-[15px] font-semibold">Fundstelle im Dokument</h2>
+          <button onClick={onClose} aria-label="Schließen" className="rounded-full p-1.5 text-muted hover:bg-canvas hover:text-ink">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="overflow-y-auto px-5 py-4">
+          {text.isPending && <Loader2 className="h-5 w-5 animate-spin text-accent" />}
+          <ErrorText error={text.error} />
+          {text.data && (
+            <pre className="font-sans text-[13px] leading-relaxed whitespace-pre-wrap text-ink">
+              {range ? (
+                <>
+                  {text.data.text.slice(0, range[0])}
+                  <mark ref={mark} className="rounded bg-soon/30 px-0.5 text-ink">
+                    {text.data.text.slice(range[0], range[1])}
+                  </mark>
+                  {text.data.text.slice(range[1])}
+                </>
+              ) : (
+                text.data.text
+              )}
+            </pre>
+          )}
+          {text.data && !range && <p className="mt-2 text-xs text-muted">Die Stelle wurde im Text nicht wörtlich gefunden.</p>}
+        </div>
+      </div>
+    </div>
   );
 }

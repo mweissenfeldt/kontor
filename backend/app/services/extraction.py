@@ -21,17 +21,27 @@ from app.domain import extraction as ex
 from app.domain.custom_fields import FieldDefinition, clean
 from app.integrations.llm import ClaudeExtractor, Extractor, ModelError, OllamaExtractor
 from app.integrations.paperless import PaperlessClient, PaperlessError
-from app.models import Contract, ContractType, Document, Extraction, PricePeriod, Provider, User
+from app.models import (
+    Contract,
+    ContractType,
+    Document,
+    Extraction,
+    Person,
+    PricePeriod,
+    Provider,
+    User,
+)
 from app.models.contracts import ExtractionStatus, PriceKind
 from app.services import contracts as svc
 
 log = logging.getLogger(__name__)
 
 SOURCE = "document_confirmed"
+HOLDER_KEY = "holder_person"
 _FIXED = (PriceKind.PREMIUM, PriceKind.INSTALLMENT, PriceKind.BASE_PRICE)
 
 # Contract columns the model may suggest (besides provider, price, custom fields).
-_COLUMNS = {
+COLUMNS = {
     "contract_number",
     "customer_number",
     "contract_date",
@@ -65,7 +75,7 @@ def _fixed_price(contract: Contract, today: date) -> PricePeriod | None:
 
 
 def current_values(db: Session, contract: Contract, today: date) -> dict[str, object]:
-    values: dict[str, object] = {key: getattr(contract, key) for key in _COLUMNS}
+    values: dict[str, object] = {key: getattr(contract, key) for key in COLUMNS}
     if contract.min_term_months == 0:
         values["min_term_months"] = None  # 0 is the form default, not a known value
     for key in ("contract_date", "start_date"):
@@ -83,11 +93,33 @@ def current_values(db: Session, contract: Contract, today: date) -> dict[str, ob
     return values
 
 
-def _targets(db: Session, contract: Contract) -> tuple[list[ex.Target], ContractType | None]:
-    contract_type = (
-        db.get(ContractType, contract.contract_type_id) if contract.contract_type_id else None
+def household_types(db: Session, household_id: uuid.UUID) -> dict[str, ContractType]:
+    rows = db.scalars(
+        select(ContractType)
+        .where(ContractType.household_id == household_id)
+        .order_by(ContractType.name)
     )
-    return ex.targets_for(contract_type.field_definitions if contract_type else []), contract_type
+    return {t.name: t for t in rows}
+
+
+def _type_targets(contract_type: ContractType | None) -> list[ex.Target]:
+    return ex.targets_for(contract_type.field_definitions if contract_type else [])
+
+
+def targets_for_extraction(
+    db: Session, extraction: Extraction, document: Document, contract: Contract | None
+) -> tuple[list[ex.Target], ContractType | None]:
+    """Fields shown for an extraction: the contract's type, or for the intake the
+    type the model chose (plus the type question itself)."""
+    if contract is not None:
+        ctype = (
+            db.get(ContractType, contract.contract_type_id) if contract.contract_type_id else None
+        )
+        return _type_targets(ctype), ctype
+    types = household_types(db, document.household_id)
+    chosen = ((extraction.suggested_fields or {}).get(ex.TYPE_KEY) or {}).get("value")
+    ctype = types.get(chosen) if chosen else None
+    return [ex.classification_target(list(types)), *_type_targets(ctype)], ctype
 
 
 def _weight(suggestions: list[ex.Suggestion]) -> float:
@@ -109,17 +141,59 @@ def start(db: Session, user: User, document: Document) -> Extraction:
     return extraction
 
 
+def _ask(
+    extractors: list[Extractor],
+    targets: list[ex.Target],
+    text: str,
+    type_name: str | None,
+    threshold: float,
+) -> tuple[list[ex.Suggestion], str, str]:
+    """Ask the models in order; returns suggestions, model name and raw answer."""
+    schema = ex.response_schema(targets)
+    best = None
+    errors = []
+    for extractor in extractors:
+        prompt = ex.build_prompt(targets, ex.select_text(text, extractor.text_budget), type_name)
+        try:
+            answer = extractor.extract(ex.SYSTEM_PROMPT, prompt, schema)
+        except ModelError as exc:
+            log.warning("extraction: %s", exc)
+            errors.append(str(exc))
+            continue
+        suggestions = ex.parse_response(targets, answer.data, text)
+        # More fields found with confidence beats a few sure ones.
+        if best is None or _weight(suggestions) > _weight(best[0]):
+            best = (suggestions, answer)
+        if not ex.needs_fallback(suggestions, threshold):
+            break
+    if best is None:
+        raise ModelError("; ".join(errors) or "Kein Ergebnis")
+    return best[0], best[1].model, best[1].raw
+
+
+def _fixed(key: str, label: str, value: str, note: str) -> ex.Suggestion:
+    """A value Kontor knows without the model (given type, matched person)."""
+    return ex.Suggestion(key, label, value, None, None, 1.0, True, note)
+
+
 def run(
     db: Session,
     extraction_id: uuid.UUID,
     paperless: PaperlessClient,
     extractors: list[Extractor],
     threshold: float = 0.6,
+    contract_type_id: uuid.UUID | None = None,
 ) -> Extraction:
-    """Read the document; never raises, failures end up in `extraction.error`."""
+    """Read the document; never raises, failures end up in `extraction.error`.
+
+    With a contract, the fields of its type are read. Without one (intake), the
+    model first reads the general fields and picks the contract type, then a
+    second pass reads the type-specific fields; `contract_type_id` skips the
+    choice. The holder is matched by name against the household's persons.
+    """
     extraction = db.get(Extraction, extraction_id)
     document = db.get(Document, extraction.document_id)
-    contract = db.get(Contract, document.contract_id)
+    contract = db.get(Contract, document.contract_id) if document.contract_id else None
     try:
         if not extractors:
             raise ModelError("Kein Sprachmodell angebunden")
@@ -128,35 +202,52 @@ def run(
         text = paperless.content(document.paperless_id)
         if len(text.strip()) < 50:
             raise ModelError("Paperless hat zu diesem Dokument keinen Text erkannt")
-        targets, contract_type = _targets(db, contract)
-        schema = ex.response_schema(targets)
-        best: tuple[list[ex.Suggestion], object] | None = None
-        errors = []
-        for extractor in extractors:
-            prompt = ex.build_prompt(
-                targets,
-                ex.select_text(text, extractor.text_budget),
-                contract_type.name if contract_type else None,
+        models, raws = [], []
+        if contract is not None:
+            targets, ctype = targets_for_extraction(db, extraction, document, contract)
+            suggestions, model, raw = _ask(
+                extractors, targets, text, ctype.name if ctype else None, threshold
             )
-            try:
-                answer = extractor.extract(ex.SYSTEM_PROMPT, prompt, schema)
-            except ModelError as exc:
-                log.warning("extraction %s: %s", extraction_id, exc)
-                errors.append(str(exc))
-                continue
-            suggestions = ex.parse_response(targets, answer.data, text)
-            # More fields found with confidence beats a few sure ones.
-            if best is None or _weight(suggestions) > _weight(best[0]):
-                best = (suggestions, answer)
-            if not ex.needs_fallback(suggestions, threshold):
-                break
-        if best is None:
-            raise ModelError("; ".join(errors) or "Kein Ergebnis")
-        suggestions, answer = best
-        extraction.model = answer.model
-        extraction.raw_response = answer.raw
+            models.append(model)
+            raws.append(raw)
+        else:
+            types = household_types(db, document.household_id)
+            given = next((t for t in types.values() if t.id == contract_type_id), None)
+            if given is not None:
+                suggestions = [_fixed(ex.TYPE_KEY, "Vertragsart", given.name, "vorgegeben")]
+                found, model, raw = _ask(
+                    extractors, _type_targets(given), text, given.name, threshold
+                )
+                suggestions += found
+                models.append(model)
+                raws.append(raw)
+            else:
+                first = [ex.classification_target(list(types)), *ex.BASE_TARGETS]
+                suggestions, model, raw = _ask(extractors, first, text, None, threshold)
+                models.append(model)
+                raws.append(raw)
+                ctype = ex.type_from(suggestions, types)
+                extra = _type_targets(ctype)[len(ex.BASE_TARGETS) :] if ctype else []
+                if extra:
+                    try:
+                        found, model, raw = _ask(extractors, extra, text, ctype.name, threshold)
+                        suggestions += found
+                        models.append(model)
+                        raws.append(raw)
+                    except ModelError as exc:  # keep the first pass
+                        log.warning("extraction %s, second pass: %s", extraction_id, exc)
+            # Type dates come from the second pass; check them against the first pass's dates.
+            chosen_type = given or ex.type_from(suggestions, types)
+            suggestions = ex.check_dates(_type_targets(chosen_type), suggestions)
+            persons = db.scalars(select(Person).where(Person.household_id == document.household_id))
+            name = ex.match_person(text, [p.name for p in persons])
+            if name:
+                suggestions.append(_fixed(HOLDER_KEY, "Vertragsnehmer", name, "Name im Dokument"))
+        extraction.model = " + ".join(dict.fromkeys(models))[:100]
+        extraction.raw_response = "\n---\n".join(raws)
         extraction.suggested_fields = {s.key: s.to_json() for s in suggestions}
-        confidence = ex.overall_confidence(suggestions)
+        model_suggestions = [s for s in suggestions if s.key not in (ex.TYPE_KEY, HOLDER_KEY)]
+        confidence = ex.overall_confidence(model_suggestions)
         extraction.confidence = (
             Decimal(str(round(confidence, 3))) if confidence is not None else None
         )
@@ -173,26 +264,29 @@ def run(
     return extraction
 
 
+def stored_suggestion(extraction: Extraction, key: str, label: str) -> ex.Suggestion:
+    stored = (extraction.suggested_fields or {}).get(key) or {}
+    return ex.Suggestion(
+        key=key,
+        label=label,
+        value=stored.get("value"),
+        raw_value=stored.get("raw_value"),
+        source_text=stored.get("source_text"),
+        confidence=float(stored.get("confidence") or 0),
+        verified=bool(stored.get("verified")),
+        note=stored.get("note"),
+    )
+
+
 def diffs(
-    db: Session, extraction: Extraction, contract: Contract, today: date
+    db: Session, extraction: Extraction, contract: Contract | None, today: date
 ) -> list[ex.FieldDiff]:
-    targets, _ = _targets(db, contract)
-    suggestions = []
-    for target in targets:
-        stored = (extraction.suggested_fields or {}).get(target.key) or {}
-        suggestions.append(
-            ex.Suggestion(
-                key=target.key,
-                label=target.label,
-                value=stored.get("value"),
-                raw_value=stored.get("raw_value"),
-                source_text=stored.get("source_text"),
-                confidence=float(stored.get("confidence") or 0),
-                verified=bool(stored.get("verified")),
-                note=stored.get("note"),
-            )
-        )
-    return ex.compare(targets, suggestions, current_values(db, contract, today))
+    """Suggestion next to the stored value; without a contract everything is new."""
+    document = db.get(Document, extraction.document_id)
+    targets, _ = targets_for_extraction(db, extraction, document, contract)
+    suggestions = [stored_suggestion(extraction, t.key, t.label) for t in targets]
+    current = current_values(db, contract, today) if contract is not None else {}
+    return ex.compare(targets, suggestions, current)
 
 
 class ApplyError(ValueError):
@@ -226,7 +320,7 @@ def apply(
         if by_key[key].status == ex.DiffStatus.SAME:
             sources[key] = SOURCE
             continue
-        if key in _COLUMNS:
+        if key in COLUMNS:
             if key in ("contract_date", "start_date"):
                 value = date.fromisoformat(str(value))
             elif key in (
@@ -307,3 +401,41 @@ def apply(
     extraction.accepted_by_id = user.id
     extraction.accepted_at = datetime.now(UTC)
     return changed
+
+
+INT_COLUMNS = ("min_term_months", "renewal_months", "notice_amount", "payment_frequency_months")
+
+
+def column_value(key: str, value: object) -> object:
+    """Suggestion value converted for the contract column."""
+    if key in ("contract_date", "start_date"):
+        return date.fromisoformat(str(value))
+    if key in INT_COLUMNS:
+        return int(float(str(value)))
+    return value
+
+
+def provider_by_name(db: Session, household_id: uuid.UUID, name: str) -> Provider:
+    name = name.strip()
+    provider = db.scalar(
+        select(Provider).where(Provider.household_id == household_id, Provider.name.ilike(name))
+    )
+    if provider is None:
+        provider = Provider(household_id=household_id, name=name)
+        db.add(provider)
+        db.flush()
+    return provider
+
+
+def custom_values(values: dict[str, object], contract_type: ContractType | None) -> dict:
+    """Type-specific suggestions as stored values ("ja"/"nein" become booleans)."""
+    definitions = (
+        [FieldDefinition.from_json(d) for d in (contract_type.field_definitions or [])]
+        if contract_type
+        else []
+    )
+    result = dict(values)
+    for d in definitions:
+        if d.type.value == "bool" and result.get(d.key) in ("ja", "nein"):
+            result[d.key] = result[d.key] == "ja"
+    return result
