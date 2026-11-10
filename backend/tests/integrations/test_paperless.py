@@ -54,6 +54,23 @@ def test_task_states():
         client.task_document("t")
 
 
+def test_task_states_api_v10():
+    responses = iter(
+        [
+            {"count": 0, "results": []},
+            {"count": 1, "results": [{"status": "started", "related_document_ids": []}]},
+            {"count": 1, "results": [{"status": "success", "related_document_ids": [99]}]},
+            {"count": 1, "results": [{"status": "failure", "result_data": "Duplikat von 12"}]},
+        ]
+    )
+    client = make(lambda request: httpx.Response(200, json=next(responses)))
+    assert client.task_document("t") is None
+    assert client.task_document("t") is None
+    assert client.task_document("t") == 99
+    with pytest.raises(PaperlessError, match="Duplikat"):
+        client.task_document("t")
+
+
 def test_document_and_search():
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/documents/5/":

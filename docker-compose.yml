@@ -1,4 +1,6 @@
 # Production stack for Coolify (build pack "Docker Compose").
+# The backend also joins the internal networks of Paperless, Radicale and n8n
+# (existing Coolify services), so their APIs are reached without the internet.
 # The database is a separate Coolify-managed PostgreSQL 17 resource (backups via
 # Coolify, see ADR-001 in Docmost). The app joins the predefined `coolify`
 # network to reach it. Coolify assigns the domain to the `web` service (port 80);
@@ -11,6 +13,22 @@ services:
       KONTOR_DATABASE_URL: ${KONTOR_DATABASE_URL:?}
       KONTOR_ORIGIN: ${KONTOR_ORIGIN:-https://kontor.marcoweissenfeldt.de}
       KONTOR_RP_ID: ${KONTOR_RP_ID:-kontor.marcoweissenfeldt.de}
+      # Integrations (Phase 4); empty values keep the integration switched off.
+      KONTOR_PAPERLESS_URL: ${KONTOR_PAPERLESS_URL:-}
+      KONTOR_PAPERLESS_PUBLIC_URL: ${KONTOR_PAPERLESS_PUBLIC_URL:-}
+      KONTOR_PAPERLESS_TOKEN: ${KONTOR_PAPERLESS_TOKEN:-}
+      KONTOR_CALDAV_URL: ${KONTOR_CALDAV_URL:-}
+      KONTOR_CALDAV_USER: ${KONTOR_CALDAV_USER:-}
+      KONTOR_CALDAV_PASSWORD: ${KONTOR_CALDAV_PASSWORD:-}
+      KONTOR_CALDAV_COLLECTION: ${KONTOR_CALDAV_COLLECTION:-}
+      KONTOR_SERVICE_TOKEN: ${KONTOR_SERVICE_TOKEN:-}
+      KONTOR_WORKER_ENABLED: ${KONTOR_WORKER_ENABLED:-false}
+    networks:
+      app: {}
+      paperless: {}
+      radicale: {}
+      n8n:
+        aliases: [kontor-backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 10s
@@ -19,5 +37,22 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
+    networks:
+      app: {}
     depends_on:
       - backend
+
+networks:
+  # Network Coolify creates for this application (named after its UUID).
+  app:
+    name: x95i43h5aweod2yd6utq5w9g
+    external: true
+  paperless:
+    name: hul4ij7t7gcsp756rcgv6dim
+    external: true
+  radicale:
+    name: st2652v3zogkhmxf2c62ckoj
+    external: true
+  n8n:
+    name: dkkeoou4jeapeyld7erl9i91
+    external: true

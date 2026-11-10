@@ -27,7 +27,7 @@ class PaperlessClient:
     def __init__(self, base_url: str, token: str, transport: httpx.BaseTransport | None = None):
         self._http = httpx.Client(
             base_url=base_url.rstrip("/"),
-            headers={"Authorization": f"Token {token}", "Accept": "application/json; version=7"},
+            headers={"Authorization": f"Token {token}", "Accept": "application/json; version=10"},
             timeout=30,
             transport=transport,
         )
@@ -76,16 +76,21 @@ class PaperlessClient:
 
         Raises PaperlessError if Paperless rejected the file (e.g. duplicate).
         """
-        tasks = self._get("/api/tasks/", task_id=task_id).json()
-        task = tasks[0] if isinstance(tasks, list) and tasks else None
+        data = self._get("/api/tasks/", task_id=task_id).json()
+        # API v10 paginates tasks; older versions return a plain list.
+        tasks = data.get("results", []) if isinstance(data, dict) else data
+        task = tasks[0] if tasks else None
         if task is None:
             return None
-        if task.get("status") == "FAILURE":
+        if str(task.get("status", "")).lower() == "failure":
+            detail = task.get("result_data") or task.get("result")
             raise PaperlessError(
-                task.get("result") or "Paperless konnte das Dokument nicht verarbeiten"
+                str(detail) if detail else "Paperless konnte das Dokument nicht verarbeiten"
             )
-        related = task.get("related_document")
-        return int(related) if related else None
+        related = task.get("related_document_ids") or (
+            [task["related_document"]] if task.get("related_document") else []
+        )
+        return int(related[0]) if related else None
 
     def document(self, document_id: int) -> PaperlessDocument:
         data = self._get(f"/api/documents/{document_id}/").json()
