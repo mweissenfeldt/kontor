@@ -72,7 +72,7 @@ export function OverviewPage({ session }: { session: Session }) {
         {greeting()}, {firstName}
       </PageTitle>
 
-      <section className="mb-6 grid grid-cols-3 divide-x divide-line rounded-[var(--radius-panel)] border border-line bg-surface">
+      <section className="mb-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[var(--radius-panel)] border border-line bg-surface">
         <Figure label="Laufende Verträge" value={String(running.length)} />
         <Figure label="pro Monat" value={formatMoney(monthly)} />
         <Figure label="pro Jahr" value={formatMoney(monthly * 12)} />
@@ -181,10 +181,10 @@ export function OverviewPage({ session }: { session: Session }) {
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="px-4 py-4 md:px-6 md:py-5">
+    <Link to="/vertraege" className="block px-4 py-4 hover:bg-canvas md:px-6 md:py-5">
       <p className="tabular text-xl font-semibold tracking-tight md:text-[28px]">{value}</p>
       <p className="mt-0.5 text-xs text-muted md:text-sm">{label}</p>
-    </div>
+    </Link>
   );
 }
 
@@ -265,17 +265,19 @@ function Timeline({ contracts }: { contracts: Contract[] }) {
 }
 
 function AreaCosts({ contracts, total }: { contracts: Contract[]; total: number }) {
-  const rows = new Map<string, number>();
+  const rows = new Map<string, { label: string; value: number }>();
   for (const c of contracts) {
-    const key = c.area ? AREA_LABELS[c.area] : "Ohne Bereich";
-    rows.set(key, (rows.get(key) ?? 0) + Number(c.monthly_cost ?? 0));
+    const key = c.area ?? "none";
+    const row = rows.get(key) ?? { label: c.area ? AREA_LABELS[c.area] : "Ohne Bereich", value: 0 };
+    row.value += Number(c.monthly_cost ?? 0);
+    rows.set(key, row);
   }
-  const sorted = [...rows.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const max = Math.max(...sorted.map(([, v]) => v), 1);
+  const sorted = [...rows.entries()].filter(([, r]) => r.value > 0).sort((a, b) => b[1].value - a[1].value);
+  const max = Math.max(...sorted.map(([, r]) => r.value), 1);
   return (
     <Card
       title="Kosten nach Bereich"
-      description="pro Monat"
+      description="pro Monat · anklicken zeigt die Verträge"
       action={
         <Link to="/kosten" className="text-sm font-medium text-accent-ink hover:underline">
           Details
@@ -285,16 +287,18 @@ function AreaCosts({ contracts, total }: { contracts: Contract[]; total: number 
       {sorted.length === 0 ? (
         <p className="text-sm text-muted">Noch keine Preise erfasst.</p>
       ) : (
-        <ul className="space-y-2.5">
-          {sorted.map(([label, value]) => (
-            <li
-              key={label}
-              className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 text-sm"
-              title={`${label}: ${formatMoney(value)} pro Monat (${Math.round((value / total) * 100)} %)`}
-            >
-              <span className="truncate">{label}</span>
-              <span className="h-2.5 rounded-r-[4px] bg-accent/85" style={{ width: `${(value / max) * 100}%` }} />
-              <span className="tabular w-24 text-right font-medium">{formatMoney(value)}</span>
+        <ul className="-mx-2 space-y-0.5">
+          {sorted.map(([key, { label, value }]) => (
+            <li key={key}>
+              <Link
+                to={`/vertraege?area=${key}`}
+                className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 rounded-[var(--radius-control)] px-2 py-1.5 text-sm hover:bg-canvas"
+                title={`${label}: ${formatMoney(value)} pro Monat (${Math.round((value / total) * 100)} %)`}
+              >
+                <span className="truncate">{label}</span>
+                <span className="h-2.5 rounded-r-[4px] bg-accent/85" style={{ width: `${(value / max) * 100}%` }} />
+                <span className="tabular w-24 text-right font-medium">{formatMoney(value)}</span>
+              </Link>
             </li>
           ))}
         </ul>

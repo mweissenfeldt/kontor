@@ -40,11 +40,13 @@ type Column =
   | "number"
   | "payment";
 
+// "none" selects contracts without a value (e.g. no area), used by drill-downs.
 interface ViewConfig {
   status: Status;
   person: string | null;
   type: string | null;
-  area: Area | null;
+  area: Area | "none" | null;
+  payment: string | null;
   group: Group;
   columns: Column[];
 }
@@ -54,6 +56,7 @@ const DEFAULT_CONFIG: ViewConfig = {
   person: null,
   type: null,
   area: null,
+  payment: null,
   group: "none",
   columns: ["holder", "monthly", "deadline"],
 };
@@ -174,9 +177,14 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
   const persons = usePersons();
   const views = useViews();
   const [params] = useSearchParams();
+  // Drill-downs (Kosten, Übersicht) open this page with filters in the address.
   const [config, setConfig] = useState<ViewConfig>({
     ...DEFAULT_CONFIG,
     status: params.get("pflege") ? "care" : "all",
+    person: params.get("person"),
+    type: params.get("type"),
+    area: params.get("area") as ViewConfig["area"],
+    payment: params.get("payment"),
   });
   const [query, setQuery] = useState("");
   const [showColumns, setShowColumns] = useState(false);
@@ -208,10 +216,14 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
       (c) =>
         matchesStatus(c, config.status) &&
         (!config.person ||
-          c.holder_person_id === config.person ||
-          c.parties.some((p) => p.person_id === config.person)) &&
+          (config.person === "none"
+            ? !c.holder_person_id
+            : c.holder_person_id === config.person ||
+              c.parties.some((p) => p.person_id === config.person))) &&
         (!config.type || c.contract_type_id === config.type) &&
-        (!config.area || c.area === config.area) &&
+        (!config.area || (config.area === "none" ? !c.area : c.area === config.area)) &&
+        (!config.payment ||
+          (config.payment === "none" ? !c.payment_method : c.payment_method === config.payment)) &&
         (!q ||
           [c.title, c.provider_name, c.contract_type_name, c.holder_name, c.contract_number]
             .filter(Boolean)
@@ -235,7 +247,7 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
     STATUSES.map((s) => [s.id, (contracts ?? []).filter((c) => matchesStatus(c, s.id)).length]),
   ) as Record<Status, number>;
   const columns = config.columns;
-  const hasFilter = config.person || config.type || config.area;
+  const hasFilter = config.person || config.type || config.area || config.payment;
 
   return (
     <>
@@ -319,6 +331,7 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
               onChange={(e) => set({ person: e.target.value || null })}
             >
               <option value="">Alle Personen</option>
+              <option value="none">Ohne Vertragsnehmer</option>
               {(persons.data ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -347,15 +360,24 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
               onChange={(e) => set({ area: (e.target.value || null) as Area | null })}
             >
               <option value="">Alle Bereiche</option>
+              <option value="none">Ohne Bereich</option>
               {Object.entries(AREA_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
             </select>
+            {config.payment && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-3 py-1.5 text-sm text-accent-ink">
+                Zahlungsweg: {config.payment === "none" ? "ohne Angabe" : config.payment}
+                <button onClick={() => set({ payment: null })} aria-label="Zahlungsweg-Filter entfernen">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            )}
             {hasFilter && (
               <button
-                onClick={() => set({ person: null, type: null, area: null })}
+                onClick={() => set({ person: null, type: null, area: null, payment: null })}
                 className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-sm text-muted hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" /> Filter zurücksetzen
@@ -541,7 +563,7 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
           </div>
           {filtered.length > 0 && (
             <p className="mt-3 text-right text-sm text-muted">
-              {filtered.length} Verträge, zusammen{" "}
+              {filtered.length} {filtered.length === 1 ? "Vertrag" : "Verträge"}, zusammen{" "}
               <span className="tabular font-medium text-ink">{formatMoney(sum(filtered))}</span> pro Monat
             </p>
           )}

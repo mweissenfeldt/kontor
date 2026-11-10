@@ -14,14 +14,25 @@ interface Row {
   to?: string;
 }
 
-function groupBy(contracts: Contract[], key: (c: Contract) => string): Row[] {
+/** Sum monthly cost per group; `key` returns [filter value for the drill-down, label]. */
+function groupBy(
+  contracts: Contract[],
+  key: (c: Contract) => [string, string],
+  param: string,
+): Row[] {
   const map = new Map<string, Row>();
   for (const c of contracts) {
-    const label = key(c);
-    const row = map.get(label) ?? { key: label, label, value: 0, count: 0 };
+    const [value, label] = key(c);
+    const row = map.get(value) ?? {
+      key: value,
+      label,
+      value: 0,
+      count: 0,
+      to: `/vertraege?${param}=${encodeURIComponent(value)}`,
+    };
     row.value += Number(c.monthly_cost ?? 0);
     row.count += 1;
-    map.set(label, row);
+    map.set(value, row);
   }
   return [...map.values()].sort((a, b) => b.value - a.value);
 }
@@ -69,9 +80,21 @@ export function CostsPage() {
     );
   }
 
-  const byArea = groupBy(running, (c) => (c.area ? AREA_LABELS[c.area] : "Ohne Bereich"));
-  const byPerson = groupBy(running, (c) => c.holder_name ?? "Ohne Vertragsnehmer");
-  const byPayment = groupBy(running, (c) => c.payment_method ?? "Ohne Angabe");
+  const byArea = groupBy(
+    running,
+    (c) => (c.area ? [c.area, AREA_LABELS[c.area]] : ["none", "Ohne Bereich"]),
+    "area",
+  );
+  const byPerson = groupBy(
+    running,
+    (c) => (c.holder_person_id ? [c.holder_person_id, c.holder_name ?? ""] : ["none", "Ohne Vertragsnehmer"]),
+    "person",
+  );
+  const byPayment = groupBy(
+    running,
+    (c) => (c.payment_method ? [c.payment_method, c.payment_method] : ["none", "Ohne Angabe"]),
+    "payment",
+  );
   const top: Row[] = [...running]
     .filter((c) => c.monthly_cost)
     .sort((a, b) => Number(b.monthly_cost) - Number(a.monthly_cost))
@@ -102,16 +125,16 @@ export function CostsPage() {
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card title="Nach Bereich" description="pro Monat">
+        <Card title="Nach Bereich" description="pro Monat · anklicken zeigt die Verträge">
           <Bars rows={byArea} total={monthly} />
         </Card>
-        <Card title="Nach Vertragsnehmer" description="pro Monat">
+        <Card title="Nach Vertragsnehmer" description="pro Monat · anklicken zeigt die Verträge">
           <Bars rows={byPerson} total={monthly} />
         </Card>
-        <Card title="Die zehn größten Posten" description="pro Monat">
+        <Card title="Die zehn größten Posten" description="pro Monat · anklicken öffnet den Vertrag">
           <Bars rows={top} total={monthly} />
         </Card>
-        <Card title="Nach Zahlungsweg" description="pro Monat">
+        <Card title="Nach Zahlungsweg" description="pro Monat · anklicken zeigt die Verträge">
           <Bars rows={byPayment} total={monthly} />
         </Card>
       </div>
