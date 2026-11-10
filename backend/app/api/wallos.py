@@ -28,6 +28,7 @@ router = APIRouter(prefix="/api/wallos", tags=["wallos"])
 
 _TERM_FIELDS = ("min_term_months", "renewal_months", "notice_amount", "notice_unit", "notice_basis")
 
+
 class WallosFile(BaseModel):
     filename: str = Field(max_length=255)
     content: str = Field(max_length=2_000_000)
