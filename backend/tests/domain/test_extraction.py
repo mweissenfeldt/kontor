@@ -1,0 +1,191 @@
+from app.domain.custom_fields import FieldType
+from app.domain.extraction import (
+    UNVERIFIED_CONFIDENCE,
+    DiffStatus,
+    compare,
+    needs_fallback,
+    parse_date,
+    parse_money,
+    parse_number,
+    parse_response,
+    parse_value,
+    response_schema,
+    select_text,
+    targets_for,
+)
+
+LEASING = [
+    {"key": "rate", "type": "money", "unit": "€/Monat", "label": "Rate"},
+    {"key": "free_km", "type": "number", "unit": "km", "label": "Freikilometer"},
+    {"key": "gap", "type": "bool", "label": "GAP-Versicherung"},
+]
+
+DOCUMENT = """Leasingvertrag vom 17.02.2022
+Vertragsnummer: 5000236422
+
+Leasingrate monatlich inkl. MwSt. 497,71 EUR
+Vereinbarte Gesamtfahrleistung 50.000 km - Laufzeit 48 Monate
+"""
+
+
+def _targets():
+    return targets_for(LEASING)
+
+
+def test_targets_include_type_fields_with_prefix():
+    keys = [t.key for t in _targets()]
+    assert "contract_number" in keys
+    assert "custom_fields.rate" in keys
+    gap = next(t for t in _targets() if t.key == "custom_fields.gap")
+    assert gap.type == FieldType.SELECT and gap.options == ("ja", "nein")
+
+
+def test_schema_requires_every_field():
+    schema = response_schema(_targets())
+    assert set(schema["required"]) == {t.key for t in _targets()}
+    assert schema["additionalProperties"] is False
+
+
+def test_parse_german_dates():
+    assert parse_date("17.02.2022") == "2022-02-17"
+    assert parse_date("2022-02-17") == "2022-02-17"
+    assert parse_date("am 1.3.22") == "2022-03-01"
+    assert parse_date("31.02.2022") is None
+    assert parse_date("Februar") is None
+
+
+def test_parse_money_formats():
+    assert parse_money("497,71 EUR") == "497.71"
+    assert parse_money("1.234,56 €") == "1234.56"
+    assert parse_money("1,234.56") == "1234.56"
+    assert parse_money("497.71") == "497.71"
+    assert parse_money("5.000") == "5000.00"
+    assert parse_money("kostenlos") is None
+
+
+def test_parse_numbers_with_units():
+    assert parse_number("48 Monate", "min_term_months") == 48
+    assert parse_number("2 Jahre", "min_term_months") == 24
+    assert parse_number("vierteljährlich", "payment_frequency_months") == 3
+    assert parse_number("50.000 km", "custom_fields.free_km") == 50000
+    assert parse_number("2,5 Jahre", "renewal_months") == 30
+    assert parse_number("ohne", "min_term_months") is None
+
+
+def test_parse_notice_unit_and_empty_values():
+    unit = next(t for t in _targets() if t.key == "notice_unit")
+    assert parse_value(unit, "Monate") == "months"
+    assert parse_value(unit, "months") == "months"
+    assert parse_value(unit, "Quartal") is None
+    number = next(t for t in _targets() if t.key == "min_term_months")
+    assert parse_value(number, "null") is None
+    assert parse_value(number, "") is None
+
+
+def test_unverified_source_caps_confidence():
+    data = {
+        "contract_number": {
+            "value": "5000236422",
+            "source_text": "Vertragsnummer: 5000236422",
+            "confidence": 0.95,
+        },
+        "price_amount": {
+            "value": "584,42",
+            "source_text": "Rate 584,42 EUR",  # not in the document
+            "confidence": 0.9,
+        },
+        "start_date": {"value": None, "source_text": None, "confidence": 0.8},
+    }
+    by_key = {s.key: s for s in parse_response(_targets(), data, DOCUMENT)}
+    assert by_key["contract_number"].verified
+    assert by_key["contract_number"].confidence == 0.95
+    assert not by_key["price_amount"].verified
+    assert by_key["price_amount"].value == "584.42"
+    assert by_key["price_amount"].confidence == UNVERIFIED_CONFIDENCE
+    assert by_key["start_date"].value is None
+    assert by_key["start_date"].confidence == 0.0
+    # Missing keys in the answer count as "not found".
+    assert by_key["mandate_reference"].value is None
+
+
+def test_frequency_word_in_source_wins_over_value():
+    data = {
+        "payment_frequency_months": field_("12", "48 monatliche Gesamtraten"),
+        "price_amount": field_("497,71", "Leasingrate monatlich inkl. MwSt. 497,71 EUR"),
+    }
+    text = DOCUMENT + "\n48 monatliche Gesamtraten"
+    by_key = {s.key: s for s in parse_response(_targets(), data, text)}
+    assert by_key["payment_frequency_months"].value == 1
+
+
+def field_(value, source, confidence=0.9):
+    return {"value": value, "source_text": source, "confidence": confidence}
+
+
+def test_source_match_ignores_whitespace_and_punctuation():
+    data = {
+        "custom_fields.free_km": {
+            "value": "50000",
+            "source_text": "Gesamtfahrleistung 50.000km",
+            "confidence": 0.8,
+        }
+    }
+    s = next(s for s in parse_response(_targets(), data, DOCUMENT) if s.key.endswith("free_km"))
+    assert s.verified
+
+
+def test_compare_statuses():
+    data = {
+        "contract_number": {"value": "5000 236 422", "source_text": "5000236422", "confidence": 1},
+        "price_amount": {"value": "497,71", "source_text": "497,71 EUR", "confidence": 1},
+        "contract_date": {"value": "17.02.2022", "source_text": "17.02.2022", "confidence": 1},
+        "min_term_months": {"value": "48", "source_text": "Laufzeit 48 Monate", "confidence": 1},
+    }
+    targets = _targets()
+    suggestions = parse_response(targets, data, DOCUMENT)
+    current = {
+        "contract_number": "5000236422",
+        "price_amount": "584.42",
+        "min_term_months": 48,
+        "mandate_reference": "ABC",
+    }
+    diffs = {d.key: d.status for d in compare(targets, suggestions, current)}
+    assert diffs["contract_number"] == DiffStatus.SAME
+    assert diffs["price_amount"] == DiffStatus.DIFFERS
+    assert diffs["contract_date"] == DiffStatus.NEW
+    assert diffs["min_term_months"] == DiffStatus.SAME
+    assert diffs["mandate_reference"] == DiffStatus.ONLY_KONTOR
+    assert diffs["customer_number"] == DiffStatus.EMPTY
+
+
+def test_fallback_when_thin_or_unsure():
+    targets = _targets()
+    sure = {
+        k: {"value": v, "source_text": v, "confidence": 0.9}
+        for k, v in [
+            ("contract_number", "5000236422"),
+            ("price_amount", "497,71"),
+            ("contract_date", "17.02.2022"),
+        ]
+    }
+    assert not needs_fallback(parse_response(targets, sure, DOCUMENT), threshold=0.6)
+    thin = {"contract_number": sure["contract_number"]}
+    assert needs_fallback(parse_response(targets, thin, DOCUMENT), threshold=0.6)
+    unsure = {k: {**v, "confidence": 0.4} for k, v in sure.items()}
+    assert needs_fallback(parse_response(targets, unsure, DOCUMENT), threshold=0.6)
+
+
+def test_select_text_keeps_short_documents():
+    assert select_text(DOCUMENT, 10_000) == DOCUMENT
+
+
+def test_select_text_prefers_data_passages():
+    filler = "\n\n".join(
+        "Allgemeine Hinweise zur Nutzung des Fahrzeugs und zur Pflege." for _ in range(60)
+    )
+    data = "Leasingrate monatlich 497,71 EUR, Vertragsnummer 5000236422, Laufzeit 48 Monate"
+    text = "Kopf des Dokuments\n\n" + filler + "\n\n" + data + "\n\n" + filler
+    picked = select_text(text, 1500)
+    assert len(picked) <= 1500
+    assert picked.startswith("Kopf des Dokuments")
+    assert data in picked

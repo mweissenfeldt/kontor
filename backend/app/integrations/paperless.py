@@ -34,7 +34,10 @@ class PaperlessClient:
         self._ids: dict[tuple[str, str], int | None] = {}
 
     def _get(self, path: str, **params) -> httpx.Response:
-        res = self._http.get(path, params=params)
+        try:
+            res = self._http.get(path, params=params)
+        except httpx.HTTPError as exc:
+            raise PaperlessError("Paperless ist nicht erreichbar") from exc
         if res.is_error:
             raise PaperlessError(f"Paperless {path}: {res.status_code}")
         return res
@@ -100,6 +103,10 @@ class PaperlessClient:
             created=data.get("created"),
             correspondent=data.get("correspondent"),
         )
+
+    def content(self, document_id: int) -> str:
+        """Text recognised by Paperless (OCR)."""
+        return self._get(f"/api/documents/{document_id}/").json().get("content") or ""
 
     def thumbnail(self, document_id: int) -> tuple[bytes, str]:
         res = self._get(f"/api/documents/{document_id}/thumb/")

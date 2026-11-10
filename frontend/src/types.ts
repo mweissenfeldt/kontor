@@ -314,7 +314,33 @@ export interface DocumentItem {
 export interface IntegrationStatus {
   paperless: boolean;
   caldav: boolean;
+  models: string[];
   paperless_public_url: string | null;
   open_jobs: number;
   failed_jobs: { kind: string; ref: string; attempts: number; last_error: string | null }[];
+}
+
+export type FieldStatus = "same" | "differs" | "new" | "only_kontor" | "empty";
+
+export interface ExtractionField {
+  key: string;
+  label: string;
+  current: string | number | boolean | null;
+  value: string | number | null;
+  source_text: string | null;
+  confidence: number;
+  verified: boolean;
+  status: FieldStatus;
+}
+
+export interface Extraction {
+  id: string;
+  document_id: string;
+  status: "running" | "done" | "failed";
+  error: string | null;
+  model: string;
+  confidence: string | null;
+  created_at: string;
+  accepted_at: string | null;
+  fields: ExtractionField[];
 }

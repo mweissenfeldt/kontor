@@ -37,6 +37,17 @@ class Settings(BaseSettings):
     worker_enabled: bool = False
     worker_interval_seconds: int = 300
 
+    # Reading documents (Phase 5): Ollama in the own network first, Claude API as
+    # fallback. Mode "auto" tries both in that order; "ollama" / "claude" use one.
+    extraction_mode: str = "auto"
+    extraction_threshold: float = 0.6
+    ollama_url: str | None = None
+    ollama_model: str = "gemma3:4b"
+    ollama_num_ctx: int = 8192
+    ollama_text_budget: int = 12_000
+    anthropic_api_key: str | None = None
+    claude_model: str = "claude-opus-5-5"
+
     @property
     def paperless_enabled(self) -> bool:
         return bool(self.paperless_url and self.paperless_token)

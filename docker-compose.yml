@@ -1,5 +1,5 @@
 # Production stack for Coolify (build pack "Docker Compose").
-# The backend also joins the internal networks of Paperless, Radicale and n8n
+# The backend also joins the internal networks of Paperless, Radicale, n8n and Ollama
 # (existing Coolify services), so their APIs are reached without the internet.
 # The database is a separate Coolify-managed PostgreSQL 17 resource (backups via
 # Coolify, see ADR-001 in Docmost). The app joins the predefined `coolify`
@@ -23,12 +23,19 @@ services:
       KONTOR_CALDAV_COLLECTION: ${KONTOR_CALDAV_COLLECTION:-}
       KONTOR_SERVICE_TOKEN: ${KONTOR_SERVICE_TOKEN:-}
       KONTOR_WORKER_ENABLED: ${KONTOR_WORKER_ENABLED:-false}
+      # Reading documents (Phase 5): Ollama first, Claude API as fallback.
+      KONTOR_OLLAMA_URL: ${KONTOR_OLLAMA_URL:-}
+      KONTOR_OLLAMA_MODEL: ${KONTOR_OLLAMA_MODEL:-gemma3:4b}
+      KONTOR_ANTHROPIC_API_KEY: ${KONTOR_ANTHROPIC_API_KEY:-}
+      KONTOR_CLAUDE_MODEL: ${KONTOR_CLAUDE_MODEL:-claude-opus-5-5}
+      KONTOR_EXTRACTION_MODE: ${KONTOR_EXTRACTION_MODE:-auto}
     networks:
       app: {}
       paperless: {}
       radicale: {}
       n8n:
         aliases: [kontor-backend]
+      ollama: {}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 10s
@@ -55,4 +62,7 @@ networks:
     external: true
   n8n:
     name: dkkeoou4jeapeyld7erl9i91
+    external: true
+  ollama:
+    name: zp5jbtwdksdhvakp9cp6x33f
     external: true

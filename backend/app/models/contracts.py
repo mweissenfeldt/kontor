@@ -95,6 +95,12 @@ class DocumentRole(StrEnum):
     CANCELLATION_CONFIRMATION = "cancellation_confirmation"
 
 
+class ExtractionStatus(StrEnum):
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
 class BankMatchResult(StrEnum):
     MATCH = "match"
     DEVIATION = "deviation"
@@ -320,6 +326,13 @@ class Extraction(IdMixin, Base):
 
     document_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[ExtractionStatus] = mapped_column(
+        str_enum(ExtractionStatus), default=ExtractionStatus.RUNNING, server_default="done"
+    )
+    error: Mapped[str | None] = mapped_column(Text)
+    started_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL")
     )
     model: Mapped[str] = mapped_column(String(100))
     prompt_version: Mapped[str] = mapped_column(String(50))

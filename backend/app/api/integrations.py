@@ -18,6 +18,7 @@ from app.models import Contract, Deadline, Household, SyncJob
 from app.models.contracts import ContractStatus, DeadlineStatus
 from app.services import contracts as svc
 from app.services import sync
+from app.services.extraction import extractors_from_settings
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 
@@ -143,6 +144,8 @@ class JobOut(BaseModel):
 class StatusOut(BaseModel):
     paperless: bool
     caldav: bool
+    # Language models available for reading documents, in the order they are tried.
+    models: list[str]
     paperless_public_url: str | None
     open_jobs: int
     failed_jobs: list[JobOut]
@@ -168,6 +171,7 @@ def integration_status(user: CurrentUser, db: DbSession):
     return StatusOut(
         paperless=settings.paperless_enabled,
         caldav=settings.caldav_enabled,
+        models=[m.name for m in extractors_from_settings(settings)],
         paperless_public_url=settings.paperless_public_url,
         open_jobs=open_jobs,
         failed_jobs=[

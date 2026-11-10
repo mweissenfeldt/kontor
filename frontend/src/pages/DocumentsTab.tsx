@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FileText, Link2, Loader2, Search, Unlink, Upload } from "lucide-react";
+import { ExternalLink, FileText, Link2, Loader2, ScanSearch, Search, Unlink, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { api, del, post, upload } from "../api";
@@ -13,6 +13,7 @@ import {
   type DocumentItem,
   type DocumentRole,
 } from "../types";
+import { ExtractionBadge, ExtractionReview } from "./ExtractionReview";
 
 interface SearchHit {
   paperless_id: number;
@@ -27,6 +28,8 @@ export function DocumentsTab({ contract }: { contract: Contract }) {
   const status = useIntegrationStatus();
   const documents = useDocuments(contract.id);
   const client = useQueryClient();
+  const [reviewing, setReviewing] = useState<DocumentItem | null>(null);
+  const canRead = contract.can_edit && (status.data?.models.length ?? 0) > 0;
   const refresh = () => {
     client.invalidateQueries({ queryKey: ["documents", contract.id] });
     client.invalidateQueries({ queryKey: ["history", contract.id] });
@@ -42,14 +45,24 @@ export function DocumentsTab({ contract }: { contract: Contract }) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="space-y-6">
+      {reviewing && (
+        <ExtractionReview doc={reviewing} contractId={contract.id} onClose={() => setReviewing(null)} />
+      )}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Card title="Dokumente" description="Die Dateien liegen in Paperless; Kontor zeigt Vorschau und Link.">
         {documents.isPending ? null : (documents.data ?? []).length === 0 ? (
           <p className="text-sm text-muted">Noch keine Dokumente.</p>
         ) : (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {documents.data!.map((d) => (
-              <DocumentCard key={d.id} doc={d} canEdit={contract.can_edit} onChange={refresh} />
+              <DocumentCard
+                key={d.id}
+                doc={d}
+                canEdit={contract.can_edit}
+                onChange={refresh}
+                onReview={canRead && !d.pending ? () => setReviewing(d) : undefined}
+              />
             ))}
           </ul>
         )}
@@ -60,11 +73,22 @@ export function DocumentsTab({ contract }: { contract: Contract }) {
           <LinkCard contractId={contract.id} onDone={refresh} />
         </div>
       )}
+      </div>
     </div>
   );
 }
 
-function DocumentCard({ doc, canEdit, onChange }: { doc: DocumentItem; canEdit: boolean; onChange: () => void }) {
+function DocumentCard({
+  doc,
+  canEdit,
+  onChange,
+  onReview,
+}: {
+  doc: DocumentItem;
+  canEdit: boolean;
+  onChange: () => void;
+  onReview?: () => void;
+}) {
   const unlink = useMutation({ mutationFn: () => del(`/documents/${doc.id}`), onSuccess: onChange });
   return (
     <li className="flex gap-3 rounded-[var(--radius-control)] border border-line p-3">
@@ -77,13 +101,21 @@ function DocumentCard({ doc, canEdit, onChange }: { doc: DocumentItem; canEdit: 
       </div>
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-sm font-medium">{doc.title ?? "Dokument"}</p>
-        <p className="mt-0.5 text-xs text-muted">{DOCUMENT_ROLE_LABELS[doc.role]}</p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+          {DOCUMENT_ROLE_LABELS[doc.role]}
+          {!doc.pending && <ExtractionBadge documentId={doc.id} />}
+        </p>
         {doc.pending && (
           <p className={`mt-1 text-xs ${doc.error ? "text-urgent" : "text-muted"}`}>
             {doc.error ?? "Paperless verarbeitet das Dokument …"}
           </p>
         )}
         <div className="mt-2 flex flex-wrap gap-3 text-xs">
+          {onReview && (
+            <button onClick={onReview} className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline">
+              <ScanSearch className="h-3.5 w-3.5" /> Mit Vertrag abgleichen
+            </button>
+          )}
           {doc.paperless_url && (
             <a href={doc.paperless_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline">
               <ExternalLink className="h-3.5 w-3.5" /> In Paperless öffnen

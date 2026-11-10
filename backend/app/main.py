@@ -8,6 +8,7 @@ from app.api import (
     catalog,
     contracts,
     documents,
+    extractions,
     integrations,
     master_data,
     planning,
@@ -39,6 +40,7 @@ app.include_router(wallos.router)
 app.include_router(planning.router)
 app.include_router(views.router)
 app.include_router(documents.router)
+app.include_router(extractions.router)
 app.include_router(integrations.router)
 
 
