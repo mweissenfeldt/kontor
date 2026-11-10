@@ -101,6 +101,10 @@ TABLES: dict[str, tuple[str, str]] = {
     ),
     "meter_reading": ("Verbrauch", "Zählerstand eines Zähler-Objekts (Stufe 2)."),
     "bank_match": ("Kontoabgleich", "Zuordnung einer Bankbuchung zu einem Vertrag (Stufe 4)."),
+    "saved_view": (
+        "Anmeldung",
+        "Gespeicherte Ansicht der Vertragstabelle (Filter, Gruppierung, Spalten) je Benutzer.",
+    ),
     "audit_log": (
         "Protokoll",
         "Änderungsprotokoll: eine Zeile je geändertem Feld bzw. Anlage/Löschung.",
@@ -121,6 +125,11 @@ COLUMNS: dict[str, str] = {
     "user_account.totp_confirmed_at": "Zeitpunkt der bestätigten TOTP-Einrichtung; leer = keine TOTP",
     "user_account.oidc_subject": "Kennung bei einem späteren zentralen Login (OIDC), derzeit ungenutzt",
     "user_account.last_seen_at": "Letzte vollständige Anmeldung",
+    "user_account.activity_seen_at": "Bis hierhin hat der Benutzer die Änderungen anderer gesehen (Startseite)",
+    "saved_view.user_id": "Benutzerkonto",
+    "saved_view.name": "Name der Ansicht, eindeutig je Benutzer",
+    "saved_view.config": "Einstellungen (JSON): Filter, Gruppierung, Spalten",
+    "decision.created_at": "Anlagezeitpunkt (UTC), für die Reihenfolge am selben Tag",
     "passkey.user_id": "Benutzerkonto",
     "passkey.credential_id": "WebAuthn-Credential-ID",
     "passkey.public_key": "Öffentlicher Schlüssel (COSE)",

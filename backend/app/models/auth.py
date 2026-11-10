@@ -44,6 +44,8 @@ class User(IdMixin, TimestampMixin, HouseholdMixin, Base):
     totp_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     oidc_subject: Mapped[str | None] = mapped_column(String(255), unique=True)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Changes by others after this point are shown on the start page.
+    activity_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     passkeys: Mapped[list["Passkey"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"

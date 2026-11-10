@@ -147,6 +147,7 @@ export interface Contract extends ContractInput {
   };
   hints: string[];
   field_sources: Record<string, string>;
+  decision: Decision | null;
   can_edit: boolean;
 }
 
@@ -184,3 +185,101 @@ export const formatMoney = (value: string | number | null) =>
 
 export const formatDate = (value: string | null) =>
   value ? new Date(`${value}T00:00:00`).toLocaleDateString("de-DE") : "–";
+
+export type DecisionKind = "keep" | "cancel" | "later";
+
+export const DECISION_LABELS: Record<DecisionKind, string> = {
+  keep: "Behalten",
+  cancel: "Kündigen",
+  later: "Später entscheiden",
+};
+
+export interface Decision {
+  id: string;
+  decision: DecisionKind;
+  decided_on: string;
+  note: string | null;
+  follow_up_on: string | null;
+  decided_by_name: string | null;
+}
+
+export type DeadlineKind =
+  | "cancellation"
+  | "special_cancellation"
+  | "maintenance"
+  | "inspection"
+  | "expiry"
+  | "price_guarantee_end"
+  | "premium_adjustment";
+
+export const DEADLINE_KIND_LABELS: Record<DeadlineKind, string> = {
+  cancellation: "Kündigungsfrist",
+  special_cancellation: "Sonderkündigung",
+  maintenance: "Wartung",
+  inspection: "Prüfung / TÜV",
+  expiry: "Ablauf",
+  price_guarantee_end: "Ende Preisgarantie",
+  premium_adjustment: "Beitragsanpassung",
+};
+
+export interface DeadlineItem {
+  id: string;
+  contract_id: string;
+  contract_title: string;
+  kind: DeadlineKind;
+  due_date: string;
+  is_calculated: boolean;
+  rule: string | null;
+  status: "open" | "done" | "dismissed";
+  can_edit: boolean;
+}
+
+export interface HistoryItem {
+  at: string;
+  user_name: string | null;
+  field: string | null;
+  old_value: string | null;
+  new_value: string | null;
+}
+
+export interface ActivityItem extends HistoryItem {
+  contract_id: string;
+  contract_title: string;
+}
+
+export interface SavedView {
+  id: string;
+  name: string;
+  config: Record<string, unknown>;
+}
+
+/** German names of contract fields, for change history. */
+export const FIELD_LABELS: Record<string, string> = {
+  title: "Bezeichnung",
+  provider_id: "Anbieter",
+  contract_type_id: "Vertragsart",
+  contract_number: "Vertragsnummer",
+  customer_number: "Kundennummer",
+  holder_person_id: "Vertragsnehmer",
+  status: "Status",
+  start_date: "Beginn",
+  min_term_months: "Mindestlaufzeit",
+  renewal_months: "Verlängerung",
+  notice_amount: "Kündigungsfrist",
+  notice_unit: "Fristeinheit",
+  notice_basis: "Fristart",
+  cancelled_to: "Gekündigt zum",
+  contract_date: "Vertragsdatum",
+  payment_frequency_months: "Zahlungsweise",
+  payment_method: "Zahlungsweg",
+  mandate_reference: "Mandatsreferenz",
+  responsible_user_id: "Zuständig",
+  is_private: "Privat",
+  notes: "Notizen",
+  custom_fields: "Zusatzfelder",
+  price: "Preis",
+  decision: "Entscheidung",
+};
+
+export const formatDateTime = (value: string) =>
+  new Date(value).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });

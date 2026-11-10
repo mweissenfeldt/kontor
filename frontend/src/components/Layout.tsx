@@ -1,5 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import {
+  CalendarDays,
+  Ellipsis,
   FileStack,
   House,
   LogOut,
@@ -7,10 +9,11 @@ import {
   PanelLeftOpen,
   RefreshCw,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 
 import { post, type Session } from "../api";
 import { useSetSession } from "../session";
@@ -25,9 +28,15 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: "/", label: "Übersicht", icon: House, end: true },
   { to: "/vertraege", label: "Verträge", icon: FileStack },
+  { to: "/termine", label: "Termine", icon: CalendarDays },
+  { to: "/kosten", label: "Kosten", icon: Wallet },
   { to: "/stammdaten", label: "Personen & Anbieter", icon: Users },
   { to: "/wallos", label: "Wallos-Import", icon: RefreshCw },
 ];
+
+// Phone: the first four entries sit in the bottom bar, the rest behind "Mehr".
+const PRIMARY = NAV.slice(0, 4);
+const SECONDARY = NAV.slice(4);
 
 const COLLAPSED_KEY = "kontor.sidebar.collapsed";
 
@@ -51,6 +60,13 @@ function Logo({ withName = true }: { withName?: boolean }) {
 export function Layout({ session, children }: { session: Session; children: ReactNode }) {
   const setSession = useSetSession();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  // A new page starts at the top, not at the scroll position of the previous one.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   const logout = useMutation({
     mutationFn: () => post("/auth/logout"),
     onSettled: () => setSession(null),
@@ -165,15 +181,40 @@ export function Layout({ session, children }: { session: Session; children: Reac
       </main>
 
       {/* Bottom navigation (phone) */}
+      {moreOpen && (
+        <div className="fixed inset-0 z-20 bg-ink/10 md:hidden" onClick={() => setMoreOpen(false)}>
+          <div
+            className="absolute right-3 bottom-[76px] w-60 rounded-[var(--radius-panel)] border border-line bg-surface p-2 shadow-[0_12px_32px_-12px_rgba(22,35,43,0.35)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {SECONDARY.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setMoreOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-[15px] ${
+                    isActive ? "bg-accent-soft font-medium text-accent-ink" : "text-ink"
+                  }`
+                }
+              >
+                <item.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         aria-label="Hauptnavigation"
       >
-        {NAV.map((item) => (
+        {PRIMARY.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
+            onClick={() => setMoreOpen(false)}
             className={({ isActive }) =>
               `flex flex-col items-center gap-1 py-2.5 text-[11px] ${
                 isActive ? "font-medium text-accent-ink" : "text-muted"
@@ -181,9 +222,17 @@ export function Layout({ session, children }: { session: Session; children: Reac
             }
           >
             <item.icon className="h-5 w-5" strokeWidth={1.75} />
-            {item.label.split(" ")[0]}
+            {item.label}
           </NavLink>
         ))}
+        <button
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          className={`flex flex-col items-center gap-1 py-2.5 text-[11px] ${moreOpen ? "text-accent-ink" : "text-muted"}`}
+        >
+          <Ellipsis className="h-5 w-5" strokeWidth={1.75} />
+          Mehr
+        </button>
       </nav>
     </div>
   );

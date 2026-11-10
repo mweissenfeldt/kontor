@@ -1,12 +1,13 @@
-import { CalendarClock, FilePlus2, RefreshCw, Wrench } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CalendarClock, FilePlus2, History, RefreshCw, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import type { Session } from "../api";
+import { post, type Session } from "../api";
 import { Card, PageTitle } from "../components/Layout";
 import { daysPhrase, LIGHT, TrafficLight } from "../components/TrafficLight";
 import { EmptyState } from "../components/ui";
-import { useContracts } from "../queries";
-import { type Contract, formatDate, formatMoney } from "../types";
+import { useActivity, useContracts } from "../queries";
+import { AREA_LABELS, type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
 
 const DAY = 86_400_000;
 const HORIZON_DAYS = 365;
@@ -149,6 +150,11 @@ export function OverviewPage({ session }: { session: Session }) {
         </Card>
       </div>
 
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <AreaCosts contracts={running} total={monthly} />
+        <Activity />
+      </div>
+
       {contracts.length > 0 && contracts.length < 3 && (
         <p className="mt-8 flex items-center gap-2 text-sm text-muted">
           <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
@@ -245,5 +251,95 @@ function Timeline({ contracts }: { contracts: Contract[] }) {
         </p>
       )}
     </section>
+  );
+}
+
+function AreaCosts({ contracts, total }: { contracts: Contract[]; total: number }) {
+  const rows = new Map<string, number>();
+  for (const c of contracts) {
+    const key = c.area ? AREA_LABELS[c.area] : "Ohne Bereich";
+    rows.set(key, (rows.get(key) ?? 0) + Number(c.monthly_cost ?? 0));
+  }
+  const sorted = [...rows.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(...sorted.map(([, v]) => v), 1);
+  return (
+    <Card
+      title="Kosten nach Bereich"
+      description="pro Monat"
+      action={
+        <Link to="/kosten" className="text-sm font-medium text-accent-ink hover:underline">
+          Details
+        </Link>
+      }
+    >
+      {sorted.length === 0 ? (
+        <p className="text-sm text-muted">Noch keine Preise erfasst.</p>
+      ) : (
+        <ul className="space-y-2.5">
+          {sorted.map(([label, value]) => (
+            <li
+              key={label}
+              className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 text-sm"
+              title={`${label}: ${formatMoney(value)} pro Monat (${Math.round((value / total) * 100)} %)`}
+            >
+              <span className="truncate">{label}</span>
+              <span className="h-2.5 rounded-r-[4px] bg-accent/85" style={{ width: `${(value / max) * 100}%` }} />
+              <span className="tabular w-24 text-right font-medium">{formatMoney(value)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function Activity() {
+  const client = useQueryClient();
+  const activity = useActivity();
+  const seen = useMutation({
+    mutationFn: () => post("/activity/seen"),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["activity"] }),
+  });
+  const items = activity.data?.items ?? [];
+  return (
+    <Card
+      title="Neu seit deinem letzten Blick"
+      description="Änderungen anderer Haushaltsmitglieder"
+      action={
+        items.length > 0 ? (
+          <button onClick={() => seen.mutate()} className="text-sm font-medium text-accent-ink hover:underline">
+            Gesehen
+          </button>
+        ) : (
+          <History className="h-5 w-5 text-muted" strokeWidth={1.75} />
+        )
+      }
+    >
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">Keine Änderungen von anderen.</p>
+      ) : (
+        <ul className="-mx-2">
+          {items.slice(0, 8).map((a, i) => (
+            <li key={i}>
+              <Link
+                to={`/vertraege/${a.contract_id}`}
+                className="block rounded-[var(--radius-control)] px-2 py-2 hover:bg-canvas"
+              >
+                <span className="block text-sm">
+                  <span className="font-medium">{a.user_name}</span>{" "}
+                  {a.field === null
+                    ? a.new_value === "angelegt"
+                      ? "hat angelegt:"
+                      : "hat gelöscht:"
+                    : `hat ${FIELD_LABELS[a.field] ?? a.field} geändert bei`}{" "}
+                  <span className="font-medium">{a.contract_title}</span>
+                </span>
+                <span className="block text-xs text-muted">{formatDateTime(a.at)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

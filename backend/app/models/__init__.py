@@ -26,6 +26,7 @@ from app.models.contracts import (
     Person,
     PricePeriod,
     Provider,
+    SavedView,
 )
 
 __all__ = [
@@ -50,6 +51,7 @@ __all__ = [
     "PricePeriod",
     "Provider",
     "RecoveryCode",
+    "SavedView",
     "Role",
     "SessionState",
     "User",

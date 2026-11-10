@@ -1,7 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "./api";
-import type { Contract, ContractType, HouseholdObject, Person, Provider } from "./types";
+import type {
+  ActivityItem,
+  Contract,
+  ContractType,
+  DeadlineItem,
+  Decision,
+  HistoryItem,
+  HouseholdObject,
+  Person,
+  Provider,
+  SavedView,
+} from "./types";
 
 export const useContracts = () =>
   useQuery({ queryKey: ["contracts"], queryFn: () => api<Contract[]>("/contracts") });
@@ -28,3 +39,30 @@ export const useProviders = () =>
 
 export const useObjects = () =>
   useQuery({ queryKey: ["objects"], queryFn: () => api<HouseholdObject[]>("/objects") });
+
+export const useDeadlines = (status: "open" | "done" = "open") =>
+  useQuery({
+    queryKey: ["deadlines", status],
+    queryFn: () => api<DeadlineItem[]>(`/deadlines?deadline_status=${status}`),
+  });
+
+export const useHistory = (contractId: string) =>
+  useQuery({
+    queryKey: ["history", contractId],
+    queryFn: () => api<HistoryItem[]>(`/contracts/${contractId}/history`),
+  });
+
+export const useDecisions = (contractId: string) =>
+  useQuery({
+    queryKey: ["decisions", contractId],
+    queryFn: () => api<Decision[]>(`/contracts/${contractId}/decisions`),
+  });
+
+export const useActivity = () =>
+  useQuery({
+    queryKey: ["activity"],
+    queryFn: () => api<{ since: string; items: ActivityItem[] }>("/activity"),
+  });
+
+export const useViews = () =>
+  useQuery({ queryKey: ["views"], queryFn: () => api<SavedView[]>("/views") });

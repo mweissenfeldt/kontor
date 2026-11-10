@@ -18,6 +18,7 @@ from app.models import (
     ContractObject,
     ContractParty,
     ContractType,
+    Decision,
     HouseholdObject,
     Person,
     PricePeriod,
@@ -25,7 +26,7 @@ from app.models import (
     Role,
     User,
 )
-from app.models.contracts import ContractStatus, PartyRole, PriceKind
+from app.models.contracts import ContractStatus, DecisionKind, PartyRole, PriceKind
 from app.services import contracts as svc
 from app.services.access import can_edit, can_view, own_person_ids
 
@@ -90,6 +91,16 @@ class DeadlineOut(BaseModel):
     cancelled: bool
 
 
+class DecisionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    decision: DecisionKind
+    decided_on: date
+    note: str | None
+    follow_up_on: date | None
+    decided_by_name: str | None = None
+
+
 class ContractOut(ContractIn):
     id: uuid.UUID
     provider_name: str | None
@@ -102,6 +113,7 @@ class ContractOut(ContractIn):
     deadline: DeadlineOut
     hints: list[str]
     field_sources: dict
+    decision: DecisionOut | None
     can_edit: bool
 
 
@@ -127,6 +139,7 @@ class Context:
         self.rules = list(
             db.scalars(select(CheckRuleRecord).where(CheckRuleRecord.household_id == hh))
         )
+        self.users = {u.id: u.name for u in db.scalars(select(User).where(User.household_id == hh))}
 
 
 def contract_out(
@@ -153,9 +166,16 @@ def contract_out(
         deadline=DeadlineOut(**derived.deadline.__dict__),
         hints=derived.hints,
         field_sources=contract.field_sources or {},
+        decision=_decision_out(contract.decisions[0], ctx) if contract.decisions else None,
         can_edit=can_edit(user, contract, ctx.person_ids),
     )
     return ContractOut(**data)
+
+
+def _decision_out(decision: Decision, ctx: Context) -> DecisionOut:
+    out = DecisionOut.model_validate(decision)
+    out.decided_by_name = ctx.users.get(decision.decided_by_id)
+    return out
 
 
 def object_ids_of(db: DbSession, contract_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
@@ -281,7 +301,11 @@ def list_contracts(
     query = (
         select(Contract)
         .where(Contract.household_id == user.household_id)
-        .options(selectinload(Contract.parties), selectinload(Contract.prices))
+        .options(
+            selectinload(Contract.parties),
+            selectinload(Contract.prices),
+            selectinload(Contract.decisions),
+        )
         .order_by(Contract.title)
     )
     if contract_type_id:
@@ -331,6 +355,12 @@ def update_contract(contract_id: uuid.UUID, data: ContractIn, user: CurrentUser,
     custom = _check_refs(db, user, data, ctx)
     before = svc.snapshot(contract)
     _apply(db, contract, data, custom)
+    # Saving the form confirms every shown value, including suggestions (Wallos,
+    # contract type defaults).
+    contract.field_sources = {
+        **(contract.field_sources or {}),
+        **{key: "manual" for key in data.model_dump(exclude={"parties", "object_ids"})},
+    }
     svc.sync_calculated_deadline(db, contract, ctx.today)
     svc.audit(
         db, user.household_id, user.id, "contract", contract.id, before, svc.snapshot(contract)

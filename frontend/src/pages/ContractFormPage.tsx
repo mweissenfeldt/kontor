@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, Info } from "lucide-react";
+import { AlertTriangle, ArrowLeft, FileText, Info } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { ApiError, del, post, put, type Session } from "../api";
 import { Checkbox, Select, TextArea, TextInput, toNumber, toText } from "../components/form";
 import { Card, PageTitle } from "../components/Layout";
 import { daysPhrase, TrafficLight } from "../components/TrafficLight";
-import { Button, ErrorText } from "../components/ui";
+import { Button, EmptyState, ErrorText } from "../components/ui";
+import { DeadlinesTab, DecisionBox, HistoryTab, PricesTab } from "./ContractTabs";
 import { useContract, useContractTypes, useObjects, usePersons, useProviders } from "../queries";
 import {
   type Contract,
@@ -16,8 +17,6 @@ import {
   type FieldDefinition,
   formatDate,
   formatMoney,
-  PRICE_KIND_LABELS,
-  type PriceKind,
   STATUS_LABELS,
 } from "../types";
 
@@ -39,11 +38,14 @@ const FREQUENCIES = [
   { value: "12", label: "jährlich" },
 ];
 
-const INTERVALS = [
-  { value: "1", label: "Monat" },
-  { value: "3", label: "Quartal" },
-  { value: "6", label: "Halbjahr" },
-  { value: "12", label: "Jahr" },
+type Tab = "details" | "prices" | "deadlines" | "history" | "documents";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "details", label: "Angaben" },
+  { id: "prices", label: "Preise" },
+  { id: "deadlines", label: "Termine" },
+  { id: "history", label: "Verlauf" },
+  { id: "documents", label: "Dokumente" },
 ];
 
 function toInput(c: Contract): ContractInput {
@@ -76,6 +78,7 @@ export function ContractFormPage({ session }: { session: Session }) {
   }, [contract.data]);
 
   const readOnly = !isNew && contract.data ? !contract.data.can_edit : false;
+  const [tab, setTab] = useState<Tab>("details");
   const set = <K extends keyof ContractInput>(key: K, value: ContractInput[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
   const selectedType = types.data?.find((t) => t.id === form.contract_type_id);
@@ -141,10 +144,43 @@ export function ContractFormPage({ session }: { session: Session }) {
         {isNew ? "Neuer Vertrag" : form.title || "Vertrag"}
       </PageTitle>
       {contract.data && <Summary contract={contract.data} />}
+      {contract.data && <DecisionBox contract={contract.data} />}
+      {contract.data && (
+        <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`-mb-px shrink-0 border-b-2 px-3.5 py-2.5 text-[15px] transition-colors ${
+                tab === t.id
+                  ? "border-accent font-medium text-ink"
+                  : "border-transparent text-muted hover:text-ink"
+              }`}
+            >
+              {t.label}
+              {t.id === "prices" && contract.data!.prices.length > 0 && (
+                <span className="ml-1.5 text-xs text-muted">{contract.data!.prices.length}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {contract.data && tab === "prices" && <PricesTab contract={contract.data} />}
+      {contract.data && tab === "deadlines" && <DeadlinesTab contract={contract.data} />}
+      {contract.data && tab === "history" && <HistoryTab contract={contract.data} />}
+      {contract.data && tab === "documents" && (
+        <EmptyState icon={FileText} title="Dokumente kommen mit der Paperless-Anbindung">
+          Vertragsunterlagen liegen künftig in Paperless und erscheinen hier mit Vorschau.
+        </EmptyState>
+      )}
 
+
+      {(isNew || tab === "details") && (
       <form onSubmit={submit} className="space-y-4">
         <ErrorText error={save.error} />
-        <fieldset disabled={readOnly} className="space-y-4">
+        <fieldset disabled={readOnly} className="grid items-start gap-4 2xl:grid-cols-2">
           <Card title="Stammdaten">
             <div className="grid gap-4 sm:grid-cols-2">
               <TextInput
@@ -342,8 +378,9 @@ export function ContractFormPage({ session }: { session: Session }) {
           </div>
         )}
       </form>
+      )}
 
-      {contract.data && <Prices contract={contract.data} />}
+
     </>
   );
 }
@@ -438,102 +475,6 @@ function Summary({ contract }: { contract: Contract }) {
           {h}
         </p>
       ))}
-    </div>
-  );
-}
-
-function Prices({ contract }: { contract: Contract }) {
-  const client = useQueryClient();
-  const [price, setPrice] = useState({
-    valid_from: new Date().toISOString().slice(0, 10),
-    amount: "",
-    interval_months: 1,
-    kind: "premium" as PriceKind,
-  });
-  const onSaved = (saved: Contract) => {
-    client.setQueryData(["contracts", saved.id], saved);
-    client.invalidateQueries({ queryKey: ["contracts"], exact: true });
-  };
-  const add = useMutation({
-    mutationFn: () => post<Contract>(`/contracts/${contract.id}/prices`, price),
-    onSuccess: (saved) => {
-      onSaved(saved);
-      setPrice((p) => ({ ...p, amount: "" }));
-    },
-  });
-  const remove = useMutation({
-    mutationFn: (priceId: string) => del(`/contracts/${contract.id}/prices/${priceId}`),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["contracts"] }),
-  });
-
-  return (
-    <div className="mt-4">
-      <Card title="Preisverlauf">
-        {contract.prices.length > 0 && (
-          <table className="mb-4 w-full text-sm">
-            <tbody>
-              {contract.prices.map((p) => (
-                <tr key={p.id} className="border-b border-line last:border-0">
-                  <td className="py-2">ab {formatDate(p.valid_from)}</td>
-                  <td className="py-2">{PRICE_KIND_LABELS[p.kind]}</td>
-                  <td className="py-2 text-right tabular-nums">
-                    {formatMoney(p.amount)} / {p.interval_months === 1 ? "Monat" : `${p.interval_months} Monate`}
-                  </td>
-                  {contract.can_edit && (
-                    <td className="py-2 text-right">
-                      <button
-                        className="text-xs text-muted underline"
-                        onClick={() => remove.mutate(p.id)}
-                      >
-                        entfernen
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {contract.can_edit && (
-          <form
-            className="grid items-end gap-3 sm:grid-cols-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              add.mutate();
-            }}
-          >
-            <TextInput
-              label="gültig ab"
-              type="date"
-              value={price.valid_from}
-              onChange={(v) => setPrice({ ...price, valid_from: v })}
-            />
-            <TextInput
-              label="Betrag (€)"
-              type="number"
-              required
-              value={price.amount}
-              onChange={(v) => setPrice({ ...price, amount: v })}
-            />
-            <Select
-              label="je"
-              value={String(price.interval_months)}
-              onChange={(v) => setPrice({ ...price, interval_months: Number(v ?? 1) })}
-              options={INTERVALS}
-            />
-            <Select
-              label="Art"
-              value={price.kind}
-              onChange={(v) => setPrice({ ...price, kind: (v ?? "premium") as PriceKind })}
-              options={Object.entries(PRICE_KIND_LABELS).map(([value, label]) => ({ value, label }))}
-            />
-            <Button type="submit" variant="secondary" disabled={add.isPending}>
-              Preis hinzufügen
-            </Button>
-          </form>
-        )}
-        <ErrorText error={add.error} />
-      </Card>
     </div>
   );
 }

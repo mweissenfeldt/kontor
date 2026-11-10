@@ -158,3 +158,33 @@ def test_unknown_row_is_rejected(client, admin):
         },
     )
     assert res.status_code == 400
+
+
+def test_saving_the_form_confirms_suggested_values(client, admin):
+    sign_in(client, admin)
+    rows = compare(client)
+    row = rows["Muster Leben – BU Anna"]
+    client.post(
+        "/api/wallos/import",
+        json={
+            "filename": "s.csv",
+            "content": CSV,
+            "rows": [{"index": row["index"], "action": "create"}],
+        },
+    )
+    [contract] = client.get("/api/contracts").json()
+    assert contract["field_sources"]["notice_amount"] == "type_default"
+    keys = [
+        "title",
+        "provider_id",
+        "contract_type_id",
+        "holder_person_id",
+        "min_term_months",
+        "renewal_months",
+        "notice_amount",
+        "notice_unit",
+        "notice_basis",
+    ]
+    body = {k: contract[k] for k in keys} | {"start_date": "2024-01-01"}
+    saved = client.put(f"/api/contracts/{contract['id']}", json=body).json()
+    assert "type_default" not in saved["field_sources"].values()

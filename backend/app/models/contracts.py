@@ -190,6 +190,9 @@ class Contract(IdMixin, TimestampMixin, HouseholdMixin, Base):
     parties: Mapped[list["ContractParty"]] = relationship(cascade="all, delete-orphan")
     prices: Mapped[list["PricePeriod"]] = relationship(cascade="all, delete-orphan")
     deadlines: Mapped[list["Deadline"]] = relationship(cascade="all, delete-orphan")
+    decisions: Mapped[list["Decision"]] = relationship(
+        cascade="all, delete-orphan", order_by="Decision.created_at.desc()"
+    )
 
 
 class ContractParty(IdMixin, Base):
@@ -248,6 +251,7 @@ class Deadline(IdMixin, TimestampMixin, Base):
 class Decision(IdMixin, Base):
     __tablename__ = "decision"
 
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     contract_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("contract.id", ondelete="CASCADE"), index=True
     )
@@ -344,3 +348,16 @@ class CheckRuleRecord(IdMixin, TimestampMixin, HouseholdMixin, Base):
     message: Mapped[str] = mapped_column(Text)
     params: Mapped[dict] = mapped_column(JSONB, default=dict)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class SavedView(IdMixin, TimestampMixin, Base):
+    """Saved filter, grouping and column choice of the contract table, per user."""
+
+    __tablename__ = "saved_view"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user_account.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    config: Mapped[dict] = mapped_column(JSONB, default=dict)
