@@ -8,7 +8,7 @@ client polls the latest extraction of the document.
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
@@ -29,6 +29,9 @@ from app.models.contracts import ExtractionStatus
 from app.services import extraction as service
 
 router = APIRouter(prefix="/api", tags=["extractions"])
+
+# Ollama on the VPS needs up to a few minutes; a run older than this is dead.
+STALE_AFTER = timedelta(minutes=15)
 
 
 def get_extractors() -> list[Extractor]:
@@ -151,7 +154,11 @@ def start_extraction(
         )
     )
     if running is not None:
-        return _out(db, running, contract)
+        # A restart of the backend ends background tasks; such runs never finish.
+        if datetime.now(UTC) - running.created_at < STALE_AFTER:
+            return _out(db, running, contract)
+        running.status = ExtractionStatus.FAILED
+        running.error = "Abgebrochen (Server wurde neu gestartet)"
     extraction = service.start(db, user, document)
     db.commit()
     background.add_task(_run, factory, extraction.id, paperless, extractors)

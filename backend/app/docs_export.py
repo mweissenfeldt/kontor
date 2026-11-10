@@ -196,7 +196,7 @@ COLUMNS: dict[str, str] = {
     "contract.is_private": "Nur für Verwalter und beteiligte Personen sichtbar",
     "contract.notes": "Notizen",
     "contract.custom_fields": "Werte der Zusatzfelder (JSON), geprüft gegen contract_type.field_definitions",
-    "contract.field_sources": "Herkunft je Feld (JSON): manual, wallos, type_default, später document_confirmed",
+    "contract.field_sources": "Herkunft je Feld (JSON): manual, wallos, type_default, document_confirmed (aus Dokument bestätigt)",
     "contract_party.contract_id": "Vertrag",
     "contract_party.person_id": "Person",
     "contract_party.role": "Rolle der Person im Vertrag",

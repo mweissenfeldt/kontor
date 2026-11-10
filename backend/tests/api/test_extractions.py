@@ -212,3 +212,29 @@ def test_price_on_same_day_is_corrected_not_duplicated(client, setup):
     prices = client.get(f"/api/contracts/{contract['id']}").json()["prices"]
     assert len(prices) == 1
     assert float(prices[0]["amount"]) == 497.71
+
+
+def test_stale_running_extraction_is_replaced(client, db, setup):
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import Extraction
+
+    models, _, document = setup
+    stale = Extraction(
+        document_id=document.id,
+        status="running",
+        model="",
+        prompt_version="x",
+        raw_response="",
+        suggested_fields={},
+    )
+    db.add(stale)
+    db.commit()
+    stale.created_at = datetime.now(UTC) - timedelta(hours=1)
+    db.commit()
+    models.append(FakeExtractor("ollama:test", GOOD))
+    res = client.post(f"/api/documents/{document.id}/extractions")
+    assert res.json()["id"] != str(stale.id)
+    db.refresh(stale)
+    assert stale.status == "failed"
+    assert client.get(f"/api/documents/{document.id}/extractions/latest").json()["status"] == "done"
