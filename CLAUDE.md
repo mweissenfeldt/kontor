@@ -14,7 +14,8 @@ backend/   Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 17
   app/services/      Querschnitt (security.py: Passwort, TOTP, Tokens)
   app/integrations/  Paperless, Radicale, Modell-Adapter (ab Phase 4)
   alembic/versions/  Migrationen
-docker-compose.yml   Produktion auf Coolify (db, backend, web)
+docker-compose.yml   Produktion auf Coolify (backend, web); DB ist eine eigene
+                     Coolify-PostgreSQL-Ressource (ADR-001)
 compose.dev.yml      lokale Datenbank auf Port 5433
 ```
 
