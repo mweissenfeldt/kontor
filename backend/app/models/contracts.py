@@ -39,6 +39,13 @@ class Area(StrEnum):
     BUSINESS = "business"  # Business
 
 
+class MeterMedium(StrEnum):
+    ELECTRICITY = "electricity"  # Strom, kWh
+    GAS = "gas"  # Gas, kWh (Abrechnung) oder m³
+    WATER = "water"  # Wasser, m³
+    HEAT = "heat"  # Wärme, kWh
+
+
 class ObjectKind(StrEnum):
     PROPERTY = "property"
     VEHICLE = "vehicle"
@@ -128,6 +135,8 @@ class HouseholdObject(IdMixin, TimestampMixin, HouseholdMixin, Base):
     kind: Mapped[ObjectKind] = mapped_column(str_enum(ObjectKind))
     label: Mapped[str] = mapped_column(String(200))
     identifier: Mapped[str | None] = mapped_column(String(100))  # Kennzeichen, Zählernummer
+    # Meters only: what is measured (decides the unit and groups the consumption page).
+    medium: Mapped[MeterMedium | None] = mapped_column(str_enum(MeterMedium))
 
 
 class Provider(IdMixin, TimestampMixin, HouseholdMixin, Base):
@@ -329,7 +338,7 @@ class Document(IdMixin, TimestampMixin, HouseholdMixin, Base):
     )
 
 
-class MeterReading(IdMixin, Base):
+class MeterReading(IdMixin, HouseholdMixin, Base):
     __tablename__ = "meter_reading"
 
     object_id: Mapped[uuid.UUID] = mapped_column(
@@ -339,6 +348,8 @@ class MeterReading(IdMixin, Base):
     value: Mapped[Decimal] = mapped_column(Numeric(14, 3))
     unit: Mapped[str] = mapped_column(String(20))
     source: Mapped[str | None] = mapped_column(String(50))
+    # First reading of a replaced meter: counting starts again from this value.
+    new_meter: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class Extraction(IdMixin, Base):

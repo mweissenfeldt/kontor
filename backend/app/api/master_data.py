@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.models import HouseholdObject, Person, Provider, Role, User
-from app.models.contracts import ObjectKind
+from app.models.contracts import MeterMedium, ObjectKind
 from app.services.access import can_write_master_data
 
 # --- schemas -----------------------------------------------------------------
@@ -32,6 +32,7 @@ class ObjectIn(BaseModel):
     kind: ObjectKind
     label: str = Field(min_length=1, max_length=200)
     identifier: str | None = Field(default=None, max_length=100)
+    medium: MeterMedium | None = None  # meters only
 
 
 class ObjectOut(ObjectIn):

@@ -71,6 +71,10 @@ export const GLOSSARY: { term: string; text: string }[] = [
     text: "Das Kündigungsschreiben ist erfasst, die Bestätigung des Anbieters fehlt noch. Kontor erinnert nach 14 Tagen daran.",
   },
   {
+    term: "Hochrechnung",
+    text: "Schätzung, wie viel Strom, Gas oder Wasser bis zum Ende des Abrechnungsjahrs verbraucht wird und ob die Abschläge reichen. Grundlage sind deine Zählerstände.",
+  },
+  {
     term: "Pflege",
     text: "Verträge, bei denen Angaben fehlen, meist Beginn oder Kündigungsfrist. Ohne sie kann Kontor keinen Kündigungstag berechnen.",
   },
@@ -260,6 +264,38 @@ export const TOPICS: HelpTopic[] = [
     ],
   },
   {
+    key: "consumption",
+    title: "Verbrauch",
+    route: "/verbrauch",
+    summary: "Zählerstände erfassen, Verbrauch vergleichen, Nachzahlung früh erkennen.",
+    sections: [
+      {
+        heading: "Einrichten (einmal)",
+        points: [
+          "Unter Stammdaten → Objekte einen Zähler anlegen: Typ „Zähler“, Sparte Strom, Gas, Wasser oder Wärme, als Kennung die Zählernummer.",
+          "Am Energievertrag im Reiter „Angaben“ den Zähler als Objekt auswählen. Daher kommen Arbeitspreis, Grundpreis, Abschlag und das Abrechnungsjahr (ab Vertragsbeginn).",
+          "Arbeitspreis und Abschlag trägst du am Vertrag unter „Preise“ ein (Art „Arbeitspreis“, „Grundpreis“, „Abschlag“) oder in den Zusatzfeldern des Energievertrags.",
+        ],
+      },
+      {
+        heading: "Zählerstand erfassen",
+        points: [
+          "Datum und Stand eintragen, „Erfassen“. Am Handy geht das direkt am Zähler.",
+          "Ist der Stand kleiner als der letzte, fragt Kontor nach: Nach einem Zählerwechsel „Neuer Zähler“ ankreuzen, dann beginnt die Zählung neu und der Verbrauch läuft weiter.",
+          "Je öfter du abliest, desto genauer wird die Hochrechnung; einmal im Monat oder Quartal reicht.",
+        ],
+      },
+      {
+        heading: "Was du siehst",
+        points: [
+          "Verbrauch pro Jahr, auch über Anbieterwechsel hinweg, weil die Stände am Zähler hängen. Ein heller Balken heißt: Jahr noch nicht vorbei.",
+          "Hochrechnung: Aus dem Verbrauch seit Beginn des Abrechnungsjahrs rechnet Kontor den Jahresverbrauch hoch, mit Arbeitspreis und Grundpreis die Kosten, und vergleicht mit den Abschlägen. Rot heißt Nachzahlung, grün Guthaben.",
+          "Gaszähler zeigen m³, abgerechnet wird in kWh. Kontor rechnet mit 10,5 kWh je m³; der genaue Wert steht auf der Gasrechnung.",
+        ],
+      },
+    ],
+  },
+  {
     key: "masterdata",
     title: "Stammdaten: Personen, Anbieter, Objekte",
     route: "/stammdaten",
@@ -369,6 +405,7 @@ export function topicFor(pathname: string, search: string): HelpTopic | undefine
   else if (pathname.startsWith("/vertraege")) key = "contracts";
   else if (pathname.startsWith("/termine")) key = "deadlines";
   else if (pathname.startsWith("/kosten")) key = "costs";
+  else if (pathname.startsWith("/verbrauch")) key = "consumption";
   else if (pathname.startsWith("/stammdaten"))
     key = tab === "types" ? "types" : tab === "areas" ? "areas" : "masterdata";
   else if (pathname.startsWith("/wallos")) key = "wallos";

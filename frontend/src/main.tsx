@@ -8,6 +8,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { ContractFormPage } from "./pages/ContractFormPage";
 import { ContractsPage } from "./pages/ContractsPage";
+import { ConsumptionPage } from "./pages/ConsumptionPage";
 import { CostsPage } from "./pages/CostsPage";
 import { DeadlinesPage } from "./pages/DeadlinesPage";
 import { EnrollPage } from "./pages/EnrollPage";
@@ -42,6 +43,7 @@ function App() {
         <Route path="/vertraege/:id" element={<ContractFormPage session={session} />} />
         <Route path="/termine" element={<DeadlinesPage />} />
         <Route path="/kosten" element={<CostsPage />} />
+        <Route path="/verbrauch" element={<ConsumptionPage session={session} />} />
         <Route path="/stammdaten" element={<MasterDataPage session={session} />} />
         <Route path="/wallos" element={<WallosPage />} />
         <Route path="/hilfe" element={<HelpPage />} />

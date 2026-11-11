@@ -7,7 +7,7 @@ import { Select, TextInput, toText } from "../components/form";
 import { Card, PageTitle } from "../components/Layout";
 import { Button, ErrorText } from "../components/ui";
 import { useObjects, usePersons, useProviders } from "../queries";
-import { OBJECT_KIND_LABELS } from "../types";
+import { MEDIUM_LABELS, OBJECT_KIND_LABELS } from "../types";
 import { AreasPanel } from "./AreasPanel";
 import { ContractTypesPanel } from "./ContractTypesPanel";
 
@@ -54,6 +54,11 @@ const FIELDS: Record<Exclude<Tab, "types" | "areas">, FieldSpec[]> = {
     },
     { key: "label", label: "Bezeichnung", required: true },
     { key: "identifier", label: "Kennung (Kennzeichen, Zählernummer)" },
+    {
+      key: "medium",
+      label: "Sparte (nur bei Zählern)",
+      options: Object.entries(MEDIUM_LABELS).map(([value, label]) => ({ value, label })),
+    },
   ],
 };
 
@@ -207,7 +212,7 @@ function ItemForm({ tab, item, onDone }: { tab: Exclude<Tab, "types" | "areas">;
     <Card title={item ? "Bearbeiten" : "Neu anlegen"}>
       <form onSubmit={submit} className="space-y-3">
         <ErrorText error={save.error} />
-        {fields.map((f) =>
+        {fields.filter((f) => f.key !== "medium" || values.kind === "meter").map((f) =>
           f.options ? (
             <Select
               key={f.key}
@@ -215,6 +220,7 @@ function ItemForm({ tab, item, onDone }: { tab: Exclude<Tab, "types" | "areas">;
               value={values[f.key]}
               onChange={(v) => setValues({ ...values, [f.key]: v })}
               options={f.options}
+              empty={f.required ? undefined : "–"}
             />
           ) : (
             <TextInput

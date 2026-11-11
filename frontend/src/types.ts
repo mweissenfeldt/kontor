@@ -59,6 +59,55 @@ export interface HouseholdObject {
   kind: ObjectKind;
   label: string;
   identifier: string | null;
+  medium: MeterMedium | null;
+}
+
+export type MeterMedium = "electricity" | "gas" | "water" | "heat";
+
+export const MEDIUM_LABELS: Record<MeterMedium, string> = {
+  electricity: "Strom",
+  gas: "Gas",
+  water: "Wasser",
+  heat: "Wärme",
+};
+
+export interface MeterReadingItem {
+  id: string;
+  read_on: string;
+  value: string;
+  new_meter: boolean;
+  source: string | null;
+}
+
+export interface MeterForecast {
+  contract_id: string;
+  contract_title: string;
+  period_start: string;
+  period_end: string;
+  consumption_so_far: string | null;
+  days_measured: number;
+  projected_consumption: string | null;
+  unit_price: string | null;
+  base_price_month: string | null;
+  installment_month: string | null;
+  projected_cost: string | null;
+  paid: string | null;
+  balance: string | null;
+  reliable: boolean;
+  missing: string[];
+  notes: string[];
+}
+
+export interface MeterItem {
+  id: string;
+  label: string;
+  identifier: string | null;
+  medium: MeterMedium | null;
+  unit: string;
+  readings: MeterReadingItem[];
+  years: { year: number; consumption: string; complete: boolean }[];
+  change_percent: number | null;
+  forecast: MeterForecast | null;
 }
 
 export type NoticeUnit = "days" | "weeks" | "months";
