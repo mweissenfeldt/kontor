@@ -96,6 +96,7 @@ class DocumentRole(StrEnum):
     INVOICE = "invoice"
     PREMIUM_ADJUSTMENT = "premium_adjustment"
     CANCELLATION_CONFIRMATION = "cancellation_confirmation"
+    CANCELLATION_LETTER = "cancellation_letter"
 
 
 class ExtractionStatus(StrEnum):
@@ -196,6 +197,9 @@ class Contract(IdMixin, TimestampMixin, HouseholdMixin, Base):
         str_enum(NoticeBasis), default=NoticeBasis.TERM_END
     )
     cancelled_to: Mapped[date | None] = mapped_column(Date)
+    # Cancellation letter sent / confirmation received ("gekündigt, Bestätigung offen").
+    cancellation_sent_on: Mapped[date | None] = mapped_column(Date)
+    cancellation_confirmed_on: Mapped[date | None] = mapped_column(Date)
 
     contract_date: Mapped[date | None] = mapped_column(Date)
     payment_frequency_months: Mapped[int | None] = mapped_column(Integer)

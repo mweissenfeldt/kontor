@@ -195,6 +195,8 @@ COLUMNS: dict[str, str] = {
     "contract.notice_unit": "Kündigungsfrist, Einheit (Fristen-Engine)",
     "contract.notice_basis": "Fristart: zum Laufzeitende, Monatsende, Quartalsende, jederzeit",
     "contract.cancelled_to": "Gekündigt zum (Datum); dann keine weitere Frist",
+    "contract.cancellation_sent_on": "Kündigungsschreiben verschickt am (Status „Bestätigung offen“)",
+    "contract.cancellation_confirmed_on": "Kündigungsbestätigung erhalten am",
     "contract.contract_date": "Abschlussdatum (für Prüfregeln)",
     "contract.payment_frequency_months": "Zahlungsweise in Monaten (1, 3, 6, 12)",
     "contract.payment_method": "Zahlungsweg (frei, z. B. Lastschrift)",

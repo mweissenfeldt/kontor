@@ -33,7 +33,24 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     credentials: "same-origin",
   });
-  if (!res.ok) {
+  if (!res.ok) throw await apiError(res);
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+/** POST that answers with a file (e.g. a generated PDF). */
+export async function postForFile(path: string, body: unknown): Promise<Blob> {
+  const res = await fetch(`/api${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    credentials: "same-origin",
+  });
+  if (!res.ok) throw await apiError(res);
+  return res.blob();
+}
+
+async function apiError(res: Response): Promise<ApiError> {
+  {
     let message = "Unbekannter Fehler";
     let fields: Record<string, string> = {};
     try {
@@ -49,9 +66,8 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     } catch {
       /* no JSON body */
     }
-    throw new ApiError(res.status, message, fields);
+    return new ApiError(res.status, message, fields);
   }
-  return res.status === 204 ? (undefined as T) : res.json();
 }
 
 export const api = <T>(path: string, body?: unknown) =>

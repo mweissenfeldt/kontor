@@ -116,6 +116,8 @@ class ContractOut(ContractIn):
     field_sources: dict
     decision: DecisionOut | None
     can_edit: bool
+    cancellation_sent_on: date | None = None
+    cancellation_confirmed_on: date | None = None
 
 
 # --- helpers -----------------------------------------------------------------
@@ -169,6 +171,8 @@ def contract_out(
         field_sources=contract.field_sources or {},
         decision=_decision_out(contract.decisions[0], ctx) if contract.decisions else None,
         can_edit=can_edit(user, contract, ctx.person_ids),
+        cancellation_sent_on=contract.cancellation_sent_on,
+        cancellation_confirmed_on=contract.cancellation_confirmed_on,
     )
     return ContractOut(**data)
 

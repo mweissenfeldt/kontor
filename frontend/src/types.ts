@@ -139,6 +139,8 @@ export interface Contract extends ContractInput {
   field_sources: Record<string, string>;
   decision: Decision | null;
   can_edit: boolean;
+  cancellation_sent_on: string | null;
+  cancellation_confirmed_on: string | null;
 }
 
 export const emptyContract = (): ContractInput => ({
@@ -260,6 +262,8 @@ export const FIELD_LABELS: Record<string, string> = {
   notice_amount: "Kündigungsfrist",
   notice_unit: "Fristeinheit",
   notice_basis: "Fristart",
+  cancellation_sent_on: "Kündigung verschickt",
+  cancellation_confirmed_on: "Kündigung bestätigt",
   cancelled_to: "Gekündigt zum",
   contract_date: "Vertragsdatum",
   payment_frequency_months: "Zahlungsweise",
@@ -281,7 +285,8 @@ export type DocumentRole =
   | "policy"
   | "invoice"
   | "premium_adjustment"
-  | "cancellation_confirmation";
+  | "cancellation_confirmation"
+  | "cancellation_letter";
 
 export const DOCUMENT_ROLE_LABELS: Record<DocumentRole, string> = {
   contract: "Vertrag",
@@ -289,6 +294,7 @@ export const DOCUMENT_ROLE_LABELS: Record<DocumentRole, string> = {
   invoice: "Rechnung",
   premium_adjustment: "Beitragsanpassung",
   cancellation_confirmation: "Kündigungsbestätigung",
+  cancellation_letter: "Kündigungsschreiben",
 };
 
 export interface DocumentItem {

@@ -44,6 +44,7 @@ PAPERLESS_TYPE = {
     DocumentRole.INVOICE: "Rechnung",
     DocumentRole.PREMIUM_ADJUSTMENT: "Vertrag",
     DocumentRole.CANCELLATION_CONFIRMATION: "Kündigung",
+    DocumentRole.CANCELLATION_LETTER: "Kündigung",
 }
 
 
@@ -128,6 +129,18 @@ def _out(db: DbSession, document: Document) -> DocumentOut:
     )
 
 
+def _confirmation_received(db, user: User, contract: Contract, role: DocumentRole) -> None:
+    """A confirmation document closes "gekündigt, Bestätigung offen"."""
+    from app.api.cancellation import confirm_cancellation
+
+    if (
+        role == DocumentRole.CANCELLATION_CONFIRMATION
+        and contract.cancellation_sent_on is not None
+        and contract.cancellation_confirmed_on is None
+    ):
+        confirm_cancellation(db, user, contract, Context(db, user).today)
+
+
 def _audit(db, user: User, contract: Contract, before: str | None, after: str | None) -> None:
     svc.audit(
         db,
@@ -195,6 +208,7 @@ async def upload_document(
     db.flush()
     sync.enqueue(db, user.household_id, SyncKind.PAPERLESS_TASK, str(document.id))
     _audit(db, user, contract, None, document.title)
+    _confirmation_received(db, user, contract, role)
     db.commit()
     return _out(db, document)
 
@@ -224,6 +238,7 @@ def link_document(
     )
     db.add(document)
     _audit(db, user, contract, None, found.title)
+    _confirmation_received(db, user, contract, data.role)
     db.commit()
     return _out(db, document)
 

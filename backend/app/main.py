@@ -6,6 +6,7 @@ from app import worker
 from app.api import (
     areas,
     auth,
+    cancellation,
     catalog,
     contracts,
     documents,
@@ -41,6 +42,7 @@ app.include_router(areas.router)
 app.include_router(contracts.router)
 app.include_router(wallos.router)
 app.include_router(planning.router)
+app.include_router(cancellation.router)
 app.include_router(views.router)
 app.include_router(documents.router)
 app.include_router(extractions.router)

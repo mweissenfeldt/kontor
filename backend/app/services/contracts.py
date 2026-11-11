@@ -40,6 +40,8 @@ AUDITED_FIELDS = (
     "is_private",
     "notes",
     "custom_fields",
+    "cancellation_sent_on",
+    "cancellation_confirmed_on",
 )
 
 

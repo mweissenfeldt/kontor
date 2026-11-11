@@ -67,6 +67,10 @@ export const GLOSSARY: { term: string; text: string }[] = [
     text: "Die Person, auf die der Vertrag läuft. Danach filtern und gruppieren die Listen.",
   },
   {
+    term: "Bestätigung offen",
+    text: "Das Kündigungsschreiben ist erfasst, die Bestätigung des Anbieters fehlt noch. Kontor erinnert nach 14 Tagen daran.",
+  },
+  {
     term: "Pflege",
     text: "Verträge, bei denen Angaben fehlen, meist Beginn oder Kündigungsfrist. Ohne sie kann Kontor keinen Kündigungstag berechnen.",
   },
@@ -151,6 +155,15 @@ export const TOPICS: HelpTopic[] = [
           "Termine: Kündigungstag und eigene Termine wie TÜV, Wartung oder Ende einer Preisgarantie.",
           "Verlauf: wer wann was geändert hat.",
           "Dokumente: PDFs hochladen oder aus Paperless verknüpfen. „Mit Vertrag abgleichen“ liest das Dokument und zeigt, wo es von den Angaben in Kontor abweicht.",
+        ],
+      },
+      {
+        heading: "Kündigen",
+        points: [
+          "Unter der Entscheidung: „Kündigungsschreiben“ erstellt einen Brief nach DIN 5008, passend für ein Fensterkuvert. Absender, Kündigungsadresse und Termin sind vorbelegt, der Text lässt sich ändern.",
+          "„PDF herunterladen“ speichert nur den Brief. „Kündigung erfassen“ markiert den Vertrag zusätzlich als gekündigt, legt eine Kopie in Paperless ab und setzt einen Termin in 14 Tagen: Bis dahin sollte die Bestätigung da sein.",
+          "Verschicken musst du selbst: Brief, E-Mail oder Kundenportal des Anbieters.",
+          "Kommt die Bestätigung, klickst du „Bestätigung erhalten“ oder lädst sie im Reiter „Dokumente“ als „Kündigungsbestätigung“ hoch. Beides schließt den Termin.",
         ],
       },
       {

@@ -2,11 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, Clock, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-import { del, post, put } from "../api";
+import { del, post, put, type Session } from "../api";
 import { Select, TextInput } from "../components/form";
 import { Card } from "../components/Layout";
 import { Button, ErrorText } from "../components/ui";
 import { useDeadlines, useHistory } from "../queries";
+import { CancellationStatus } from "./CancellationDialog";
 import {
   type Contract,
   DEADLINE_KIND_LABELS,
@@ -48,7 +49,7 @@ const DECISION_STYLE: Record<DecisionKind, string> = {
   later: "bg-soon-soft text-[#8a5b07]",
 };
 
-export function DecisionBox({ contract }: { contract: Contract }) {
+export function DecisionBox({ contract, session }: { contract: Contract; session: Session }) {
   const onSaved = useContractSaved();
   const [choice, setChoice] = useState<DecisionKind | null>(null);
   const [note, setNote] = useState("");
@@ -124,6 +125,9 @@ export function DecisionBox({ contract }: { contract: Contract }) {
             <ErrorText error={decide.error} />
           </div>
         </form>
+      )}
+      {(contract.status === "active" || contract.status === "cancelled" || contract.cancellation_sent_on) && (
+        <CancellationStatus contract={contract} session={session} />
       )}
     </section>
   );

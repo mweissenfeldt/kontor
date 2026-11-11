@@ -146,7 +146,7 @@ export function ContractFormPage({ session }: { session: Session }) {
         {isNew ? "Neuer Vertrag" : form.title || "Vertrag"}
       </PageTitle>
       {contract.data && <Summary contract={contract.data} />}
-      {contract.data && <DecisionBox contract={contract.data} />}
+      {contract.data && <DecisionBox contract={contract.data} session={session} />}
       {contract.data && (
         <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
           {TABS.map((t) => (
