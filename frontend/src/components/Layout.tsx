@@ -93,7 +93,7 @@ export function Layout({ session, children }: { session: Session; children: Reac
     .toUpperCase();
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="min-h-dvh overflow-x-clip md:flex">
       {/* Sidebar (tablet and desktop) */}
       <aside
         className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-200 md:flex ${

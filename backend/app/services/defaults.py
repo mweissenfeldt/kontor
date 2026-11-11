@@ -184,6 +184,8 @@ CHECK_RULES = [
     },
 ]
 
+DEFAULT_RULES = {rule["kind"]: rule for rule in CHECK_RULES}
+
 
 DEFAULT_AREAS: list[tuple[Area, str]] = [
     (Area.ENERGY, "Energie"),

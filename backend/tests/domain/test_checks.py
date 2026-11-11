@@ -67,3 +67,63 @@ def test_unknown_rule_kind_is_ignored():
 
 def test_missing_dates_give_no_hint():
     assert evaluate([RULE], facts(contract_date=None, start=None)) == []
+
+
+# --- parameters ------------------------------------------------------------------
+
+import pytest  # noqa: E402
+
+from app.domain.checks import ParamsError, check_params, describe, matches  # noqa: E402
+
+
+def test_params_are_normalized():
+    assert check_params(
+        CONSUMER_AUTO_RENEWAL,
+        {
+            "since": "2022-03-01",
+            "max_notice_months": "2",
+            "exempt_areas": ["insurance", "insurance"],
+        },
+    ) == {"since": "2022-03-01", "max_notice_months": 2, "exempt_areas": ["insurance"]}
+
+
+def test_params_defaults_fill_gaps():
+    assert check_params(CONSUMER_AUTO_RENEWAL, {"since": "2022-03-01"}) == {
+        "since": "2022-03-01",
+        "max_notice_months": 1,
+        "exempt_areas": [],
+    }
+
+
+@pytest.mark.parametrize(
+    "params, word",
+    [
+        ({}, "Stichtag"),
+        ({"since": "01.03.2022"}, "Stichtag"),
+        ({"since": "2022-03-01", "max_notice_months": 0}, "Monate"),
+        ({"since": "2022-03-01", "max_notice_months": "viel"}, "Monate"),
+        ({"since": "2022-03-01", "max_notice_months": 25}, "Monate"),
+        ({"since": "2022-03-01", "exempt_areas": "insurance"}, "Bereiche"),
+    ],
+)
+def test_invalid_params_are_refused(params, word):
+    with pytest.raises(ParamsError) as exc:
+        check_params(CONSUMER_AUTO_RENEWAL, params)
+    assert word in str(exc.value)
+
+
+def test_unknown_kind_keeps_params():
+    assert check_params("something_new", {"a": 1}) == {"a": 1}
+
+
+def test_describe_uses_parameters():
+    text = describe(CONSUMER_AUTO_RENEWAL, RULE.params)
+    assert "01.03.2022" in text and "1 Monat" in text
+    assert "2 Monate" in describe(CONSUMER_AUTO_RENEWAL, {**RULE.params, "max_notice_months": 2})
+    assert describe("something_new", {}) == ""
+
+
+def test_matches_ignores_enabled_flag():
+    disabled = CheckRule(**{**RULE.__dict__, "enabled": False})
+    assert matches(disabled, facts()) is True
+    assert matches(RULE, facts(area="insurance")) is False

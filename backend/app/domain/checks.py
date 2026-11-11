@@ -63,10 +63,72 @@ _CHECKS: dict[str, Callable[[CheckRule, ContractFacts], bool]] = {
 }
 
 
+def matches(rule: CheckRule, facts: ContractFacts) -> bool:
+    """Whether the rule's condition holds for the contract, regardless of `enabled`."""
+    check = _CHECKS.get(rule.kind)
+    return check is not None and check(rule, facts)
+
+
 def evaluate(rules: list[CheckRule], facts: ContractFacts) -> list[str]:
     """Messages of all enabled rules that apply to the contract."""
-    return [
-        rule.message
-        for rule in rules
-        if rule.enabled and rule.kind in _CHECKS and _CHECKS[rule.kind](rule, facts)
-    ]
+    return [rule.message for rule in rules if rule.enabled and matches(rule, facts)]
+
+
+# --- parameters --------------------------------------------------------------
+
+
+class ParamsError(ValueError):
+    """Parameters of a rule are incomplete or invalid; message in German for the UI."""
+
+
+MAX_NOTICE_MONTHS_LIMIT = 24
+
+
+def _consumer_params(params: dict) -> dict:
+    since = params.get("since")
+    try:
+        date.fromisoformat(since)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        raise ParamsError("Stichtag fehlt oder ist kein gültiges Datum") from None
+    try:
+        max_months = int(params.get("max_notice_months", 1))
+    except (TypeError, ValueError):
+        raise ParamsError("Höchste Kündigungsfrist: bitte ganze Monate angeben") from None
+    if not 1 <= max_months <= MAX_NOTICE_MONTHS_LIMIT:
+        raise ParamsError(f"Höchste Kündigungsfrist: 1 bis {MAX_NOTICE_MONTHS_LIMIT} Monate")
+    exempt = params.get("exempt_areas", [])
+    if not isinstance(exempt, list) or not all(isinstance(a, str) for a in exempt):
+        raise ParamsError("Ausgenommene Bereiche müssen eine Liste von Bereichen sein")
+    return {
+        "since": since,
+        "max_notice_months": max_months,
+        "exempt_areas": list(dict.fromkeys(exempt)),
+    }
+
+
+_PARAMS: dict[str, Callable[[dict], dict]] = {
+    CONSUMER_AUTO_RENEWAL: _consumer_params,
+}
+
+
+def check_params(kind: str, params: dict) -> dict:
+    """Validated, normalized parameters; unknown kinds keep theirs unchanged."""
+    check = _PARAMS.get(kind)
+    return check(params) if check else params
+
+
+def _months(n: int) -> str:
+    return "1 Monat" if n == 1 else f"{n} Monate"
+
+
+def describe(kind: str, params: dict) -> str:
+    """When the rule applies, in plain German, with the current parameters."""
+    if kind == CONSUMER_AUTO_RENEWAL:
+        since = date.fromisoformat(params["since"]).strftime("%d.%m.%Y")
+        months = _months(int(params.get("max_notice_months", 1)))
+        return (
+            f"Greift bei Verträgen, die ab dem {since} geschlossen wurden (sonst ab Beginn) "
+            f"und sich um eine feste Zeit verlängern oder eine Kündigungsfrist von mehr als "
+            f"{months} haben. Verträge in ausgenommenen Bereichen werden nicht geprüft."
+        )
+    return ""

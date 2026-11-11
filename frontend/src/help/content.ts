@@ -308,6 +308,7 @@ export const TOPICS: HelpTopic[] = [
           "Anbieter: Vertragspartner mit Kontakt, Kündigungsadresse und Kundenportal.",
           "Objekte: Haus, Auto, Zähler oder Gerät, auf das sich Verträge beziehen (etwa die Kfz-Versicherung zum Auto).",
           "„bearbeiten“ öffnet das Formular rechts; „löschen“ dürfen nur Verwalter.",
+          "Vertragsarten, Bereiche und Prüfregeln haben eigene Reiter mit eigener Hilfe.",
         ],
       },
     ],
@@ -354,6 +355,30 @@ export const TOPICS: HelpTopic[] = [
     ],
   },
   {
+    key: "rules",
+    title: "Stammdaten: Prüfregeln",
+    route: "/stammdaten?reiter=rules",
+    summary: "Gelbe Hinweise am Vertrag, wenn Laufzeit oder Frist auffällig sind.",
+    sections: [
+      {
+        heading: "So funktioniert es",
+        points: [
+          "Trifft eine aktive Regel auf einen Vertrag zu, steht ihr Hinweistext gelb auf der Vertragsseite. Das ist keine Rechtsberatung, sondern ein Anlass, genauer hinzusehen.",
+          "Unter jeder Regel siehst du, auf welche laufenden Verträge sie gerade zutrifft. Ein Klick öffnet den Vertrag.",
+          "Der Schalter oben rechts stellt eine Regel an oder aus. Ausgeschaltet zeigt Kontor weiter, welche Verträge betroffen wären, aber keinen Hinweis am Vertrag.",
+        ],
+      },
+      {
+        heading: "Anpassen",
+        points: [
+          "„Regel bearbeiten“: Name, Hinweistext, Stichtag, höchste Kündigungsfrist und ausgenommene Bereiche ändern. Nach dem Speichern siehst du sofort, welche Verträge jetzt betroffen sind.",
+          "„Auf Vorgabe zurücksetzen“ stellt Name, Text und Einstellungen wieder her, wie Kontor sie mitbringt.",
+          "Ändern dürfen nur Verwalter; alle anderen sehen die Regeln.",
+        ],
+      },
+    ],
+  },
+  {
     key: "wallos",
     title: "Wallos-Import",
     route: "/wallos",
@@ -386,7 +411,7 @@ export const TOPICS: HelpTopic[] = [
       {
         heading: "Wer was darf",
         points: [
-          "Verwalter: alles, auch Löschen, Vertragsarten und Bereiche ändern, Benutzer anlegen.",
+          "Verwalter: alles, auch Löschen, Vertragsarten, Bereiche und Prüfregeln ändern, Benutzer anlegen.",
           "Mitglied: sieht alle Verträge außer privaten anderer; bearbeitet Verträge, an denen die eigene Person beteiligt ist oder für die es zuständig ist; legt Verträge an und pflegt Stammdaten.",
           "Eingeschränkt: sieht nur die eigenen Verträge und kann nichts ändern.",
         ],
@@ -407,7 +432,7 @@ export function topicFor(pathname: string, search: string): HelpTopic | undefine
   else if (pathname.startsWith("/kosten")) key = "costs";
   else if (pathname.startsWith("/verbrauch")) key = "consumption";
   else if (pathname.startsWith("/stammdaten"))
-    key = tab === "types" ? "types" : tab === "areas" ? "areas" : "masterdata";
+    key = tab === "types" || tab === "areas" || tab === "rules" ? tab : "masterdata";
   else if (pathname.startsWith("/wallos")) key = "wallos";
   else if (pathname.startsWith("/hilfe")) return undefined;
   return TOPICS.find((t) => t.key === key);

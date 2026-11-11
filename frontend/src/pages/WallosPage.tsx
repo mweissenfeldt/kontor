@@ -146,7 +146,7 @@ export function WallosPage() {
         <input
           type="file"
           accept=".json,.csv,application/json,text/csv"
-          className="text-sm"
+          className="w-full max-w-full text-sm"
           onChange={async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;

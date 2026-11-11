@@ -9,9 +9,10 @@ import { Button, ErrorText } from "../components/ui";
 import { useObjects, usePersons, useProviders } from "../queries";
 import { MEDIUM_LABELS, OBJECT_KIND_LABELS } from "../types";
 import { AreasPanel } from "./AreasPanel";
+import { CheckRulesPanel } from "./CheckRulesPanel";
 import { ContractTypesPanel } from "./ContractTypesPanel";
 
-type Tab = "persons" | "providers" | "objects" | "types" | "areas";
+type Tab = "persons" | "providers" | "objects" | "types" | "areas" | "rules";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "persons", label: "Personen" },
@@ -19,7 +20,10 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "objects", label: "Objekte" },
   { id: "types", label: "Vertragsarten" },
   { id: "areas", label: "Bereiche" },
+  { id: "rules", label: "Prüfregeln" },
 ];
+
+type ItemTab = Exclude<Tab, "types" | "areas" | "rules">;
 
 interface FieldSpec {
   key: string;
@@ -29,7 +33,7 @@ interface FieldSpec {
   required?: boolean;
 }
 
-const FIELDS: Record<Exclude<Tab, "types" | "areas">, FieldSpec[]> = {
+const FIELDS: Record<ItemTab, FieldSpec[]> = {
   persons: [
     { key: "name", label: "Name", required: true },
     { key: "relationship_label", label: "Beziehung" },
@@ -69,15 +73,15 @@ export function MasterDataPage({ session }: { session: Session }) {
   const tab = (TABS.some((t) => t.id === params.get("reiter")) ? params.get("reiter") : "persons") as Tab;
   const setTab = (id: Tab) => setParams(id === "persons" ? {} : { reiter: id }, { replace: true });
   const queries = { persons: usePersons(), providers: useProviders(), objects: useObjects() };
-  const items = (tab === "types" || tab === "areas" ? [] : (queries[tab].data ?? [])) as unknown as Item[];
+  const items = (tab === "types" || tab === "areas" || tab === "rules" ? [] : (queries[tab].data ?? [])) as unknown as Item[];
   const canWrite = session.user.role !== "restricted";
 
   return (
     <>
-      <PageTitle description="Wer Verträge hat, mit wem sie bestehen, worauf sie sich beziehen und welche Vertragsarten es gibt.">
+      <PageTitle description="Wer Verträge hat, mit wem sie bestehen, worauf sie sich beziehen und welche Vertragsarten es gibt und welche Prüfregeln gelten.">
         Stammdaten
       </PageTitle>
-      <div className="mb-4 flex gap-2">
+      <div className="mb-4 flex flex-wrap gap-2">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -92,11 +96,13 @@ export function MasterDataPage({ session }: { session: Session }) {
           </button>
         ))}
       </div>
-      <div className={`grid gap-4 ${tab === "types" ? "lg:grid-cols-[20rem_minmax(0,1fr)]" : "lg:grid-cols-[1fr_22rem]"}`}>
+      <div className={`grid grid-cols-1 gap-4 ${tab === "types" ? "lg:grid-cols-[20rem_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1fr)_22rem]"}`}>
         {tab === "types" ? (
           <ContractTypesPanel isAdmin={session.user.role === "admin"} />
         ) : tab === "areas" ? (
           <AreasPanel isAdmin={session.user.role === "admin"} />
+        ) : tab === "rules" ? (
+          <CheckRulesPanel isAdmin={session.user.role === "admin"} />
         ) : (
           <ItemList
             key={tab}
@@ -117,7 +123,7 @@ function ItemList({
   isAdmin,
   canWrite,
 }: {
-  tab: Exclude<Tab, "types" | "areas">;
+  tab: ItemTab;
   items: Item[];
   isAdmin: boolean;
   canWrite: boolean;
@@ -183,7 +189,7 @@ function ItemList({
   );
 }
 
-function ItemForm({ tab, item, onDone }: { tab: Exclude<Tab, "types" | "areas">; item: Item | null; onDone: () => void }) {
+function ItemForm({ tab, item, onDone }: { tab: ItemTab; item: Item | null; onDone: () => void }) {
   const client = useQueryClient();
   const fields = FIELDS[tab];
   const initial = Object.fromEntries(fields.map((f) => [f.key, item?.[f.key] ?? null]));

@@ -9,6 +9,18 @@ export interface AreaItem {
   type_count: number;
 }
 
+export interface CheckRule {
+  id: string;
+  kind: string;
+  label: string;
+  message: string;
+  params: Record<string, unknown>;
+  enabled: boolean;
+  description: string;
+  has_default: boolean;
+  matches: { id: string; title: string }[];
+}
+
 export interface FieldDefinition {
   key: string;
   label: string;

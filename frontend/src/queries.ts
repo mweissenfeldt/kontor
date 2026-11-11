@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
   AreaItem,
+  CheckRule,
   MeterItem,
   ActivityItem,
   Contract,
@@ -37,6 +38,9 @@ export function useAreaLabel() {
   const names = new Map((data ?? []).map((a) => [a.key, a.name]));
   return (key: string | null | undefined) => (key ? (names.get(key) ?? key) : "Ohne Bereich");
 }
+
+export const useCheckRules = () =>
+  useQuery({ queryKey: ["check-rules"], queryFn: () => api<CheckRule[]>("/check-rules") });
 
 export const useMeters = () =>
   useQuery({ queryKey: ["meters"], queryFn: () => api<MeterItem[]>("/meters") });

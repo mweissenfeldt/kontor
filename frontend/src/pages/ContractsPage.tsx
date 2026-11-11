@@ -487,7 +487,7 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
             {filtered.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-muted">Keine Verträge für diese Auswahl.</p>
             ) : (
-              <table className="w-full text-left text-[15px]">
+              <table className="w-full table-fixed text-left text-[15px] md:table-auto">
                 <thead className="hidden border-b border-line text-xs text-muted md:table-header-group">
                   <tr>
                     <th className="px-5 py-3 font-medium">Vertrag</th>

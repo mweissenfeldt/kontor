@@ -35,6 +35,15 @@ body {
   font-feature-settings: "tnum" 0;
 }
 
+/* iOS Safari zooms into inputs under 16px and keeps the page zoomed. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }

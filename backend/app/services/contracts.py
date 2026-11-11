@@ -100,17 +100,25 @@ def derive(
         if monthly is not None and result.last_cancellation_day is not None
         else None
     )
-    facts = checks.ContractFacts(
+    facts = facts_of(contract, contract_type)
+    domain_rules = [rule_of(r) for r in rules]
+    return Derived(result, monthly, inaction, checks.evaluate(domain_rules, facts))
+
+
+def facts_of(contract: Contract, contract_type: ContractType | None) -> checks.ContractFacts:
+    return checks.ContractFacts(
         contract_date=contract.contract_date,
         start=contract.start_date,
         renewal_months=contract.renewal_months,
-        notice=terms.notice,
+        notice=terms_of(contract).notice,
         area=contract_type.area if contract_type else None,
     )
-    domain_rules = [
-        checks.CheckRule(r.kind, r.label, r.message, r.params, r.enabled) for r in rules
-    ]
-    return Derived(result, monthly, inaction, checks.evaluate(domain_rules, facts))
+
+
+def rule_of(record: CheckRuleRecord) -> checks.CheckRule:
+    return checks.CheckRule(
+        record.kind, record.label, record.message, record.params, record.enabled
+    )
 
 
 def sync_calculated_deadline(db: Session, contract: Contract, today: date) -> None:
