@@ -278,7 +278,7 @@ Alles ist entschieden; die App heißt Kontor. Konten: Marco und Anna Muster, bei
 
 **Backup-Konzept**
 
-- **Datenbank:** Täglicher Postgres-Dump über die Backup-Funktion von Coolify in einen S3-kompatiblen Speicher außerhalb des Servers, z. B. Hetzner Object Storage in einem anderen Standort. Aufbewahrung 14 tägliche und 6 monatliche Stände.
+- **Datenbank:** Täglicher Postgres-Dump, verschlüsselt mit BorgBackup, Aufbewahrung 14 tägliche und 6 monatliche Stände. Umgesetzt (10./11.11.2026) über ein eigenes Skript statt der Coolify-Funktion: über Kreuz auf dem VPS und zusätzlich auf eine Hetzner Storage Box an einem anderen Standort (Schlüssel dort nur „append-only“). Details: Docmost, Anhang C.1.
 - **Dokumente:** Liegen in Paperless; dessen Export im selben Rhythmus in denselben Speicher, damit Verträge und Dokumente zusammen wiederherstellbar sind.
 - **Server:** Hetzner-Snapshots als zweite Ebene für den Totalausfall.
 - **Probe:** Einmal nach dem Go-live und danach quartalsweise eine Wiederherstellung in eine Testdatenbank; als wiederkehrende Aufgabe in Radicale.
