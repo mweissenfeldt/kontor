@@ -1,7 +1,9 @@
 """Default contract types (SPEC.md start set) and check rules per household.
 
-`ensure_defaults` only adds what is missing (by name or kind), so households
-keep their own changes. It runs on every container start (`app.cli seed`).
+`ensure_defaults` runs on every container start (`app.cli seed`). Areas and
+contract types are only seeded for a household that has none yet, so types or
+areas the household deleted stay deleted. Check rules are tied to code and are
+added by kind when missing.
 """
 
 import uuid
@@ -12,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.domain.checks import CONSUMER_AUTO_RENEWAL
 from app.domain.custom_fields import FieldDefinition as F
 from app.domain.custom_fields import FieldType as T
-from app.models import CheckRuleRecord, ContractType, Household
+from app.models import CheckRuleRecord, ContractArea, ContractType, Household
 from app.models.contracts import Area
 
 _INSURANCE_TERMS = {
@@ -183,17 +185,38 @@ CHECK_RULES = [
 ]
 
 
+DEFAULT_AREAS: list[tuple[Area, str]] = [
+    (Area.ENERGY, "Energie"),
+    (Area.INSURANCE, "Absicherung"),
+    (Area.HOUSING, "Wohnen"),
+    (Area.MOBILITY, "Mobilität"),
+    (Area.COMMUNICATION, "Kommunikation"),
+    (Area.FINANCE, "Finanzen"),
+    (Area.LEISURE, "Freizeit"),
+    (Area.HEALTH, "Gesundheit"),
+    (Area.BUSINESS, "Business"),
+]
+
+
 def ensure_defaults(db: Session, household_id: uuid.UUID) -> None:
-    existing_types = set(
-        db.scalars(select(ContractType.name).where(ContractType.household_id == household_id))
+    has_areas = db.scalar(
+        select(ContractArea.id).where(ContractArea.household_id == household_id).limit(1)
     )
-    for name, area, fields, terms in CONTRACT_TYPES:
-        if name not in existing_types:
+    if has_areas is None:
+        for position, (key, name) in enumerate(DEFAULT_AREAS):
+            db.add(
+                ContractArea(household_id=household_id, key=key.value, name=name, position=position)
+            )
+    has_types = db.scalar(
+        select(ContractType.id).where(ContractType.household_id == household_id).limit(1)
+    )
+    if has_types is None:
+        for name, area, fields, terms in CONTRACT_TYPES:
             db.add(
                 ContractType(
                     household_id=household_id,
                     name=name,
-                    area=area,
+                    area=area.value,
                     field_definitions=[f.to_json() for f in fields],
                     default_terms=terms,
                 )

@@ -9,8 +9,7 @@ from sqlalchemy import func, select
 from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.domain.contract_types import TermsError, check_default_terms, field_changes
 from app.domain.custom_fields import FieldDefinition
-from app.models import CheckRuleRecord, Contract, ContractType
-from app.models.contracts import Area
+from app.models import CheckRuleRecord, Contract, ContractArea, ContractType
 
 router = APIRouter(prefix="/api", tags=["catalog"])
 
@@ -20,7 +19,7 @@ router = APIRouter(prefix="/api", tags=["catalog"])
 
 class ContractTypeIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    area: Area
+    area: str = Field(min_length=1, max_length=32)
     field_definitions: list[dict] = Field(default_factory=list)
     default_terms: dict = Field(default_factory=dict)
 
@@ -71,6 +70,16 @@ def _own(db: DbSession, admin, type_id: uuid.UUID) -> ContractType:
     return item
 
 
+def _check_area(db: DbSession, household_id: uuid.UUID, key: str) -> None:
+    found = db.scalar(
+        select(ContractArea.id).where(
+            ContractArea.household_id == household_id, ContractArea.key == key
+        )
+    )
+    if found is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Bereich nicht gefunden")
+
+
 def _check_name(db: DbSession, household_id: uuid.UUID, name: str, own_id=None) -> None:
     clash = db.scalar(
         select(ContractType.id).where(
@@ -97,6 +106,7 @@ def list_contract_types(user: CurrentUser, db: DbSession):
 @router.post("/contract-types", response_model=ContractTypeOut, status_code=201)
 def create_contract_type(data: ContractTypeIn, admin: AdminUser, db: DbSession):
     _check_name(db, admin.household_id, data.name)
+    _check_area(db, admin.household_id, data.area)
     item = ContractType(household_id=admin.household_id, **data.model_dump())
     item.name = item.name.strip()
     db.add(item)
@@ -108,6 +118,7 @@ def create_contract_type(data: ContractTypeIn, admin: AdminUser, db: DbSession):
 def update_contract_type(type_id: uuid.UUID, data: ContractTypeIn, admin: AdminUser, db: DbSession):
     item = _own(db, admin, type_id)
     _check_name(db, admin.household_id, data.name, item.id)
+    _check_area(db, admin.household_id, data.area)
     changes = field_changes(item.field_definitions or [], data.field_definitions)
     blocked = []
     for definition in [*changes.removed, *changes.retyped]:

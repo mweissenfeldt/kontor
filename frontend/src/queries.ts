@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "./api";
 import type {
+  AreaItem,
   ActivityItem,
   Contract,
   ContractType,
@@ -25,6 +26,16 @@ export const useContract = (id: string | undefined) =>
     queryFn: () => api<Contract>(`/contracts/${id}`),
     enabled: !!id,
   });
+
+export const useAreas = () =>
+  useQuery({ queryKey: ["areas"], queryFn: () => api<AreaItem[]>("/areas"), staleTime: 5 * 60_000 });
+
+/** Area key → display name from the master data; unknown keys show as they are. */
+export function useAreaLabel() {
+  const { data } = useAreas();
+  const names = new Map((data ?? []).map((a) => [a.key, a.name]));
+  return (key: string | null | undefined) => (key ? (names.get(key) ?? key) : "Ohne Bereich");
+}
 
 export const useContractTypes = () =>
   useQuery({

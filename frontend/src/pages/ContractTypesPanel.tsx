@@ -6,8 +6,8 @@ import { del, post, put } from "../api";
 import { Select, TextInput, toNumber } from "../components/form";
 import { Card } from "../components/Layout";
 import { Button, ErrorText } from "../components/ui";
-import { useContractTypes } from "../queries";
-import { type Area, AREA_LABELS, type ContractType, type FieldDefinition } from "../types";
+import { useAreaLabel, useAreas, useContractTypes } from "../queries";
+import { type Area, type ContractType, type FieldDefinition } from "../types";
 
 const FIELD_TYPES: { value: FieldDefinition["type"]; label: string }[] = [
   { value: "text", label: "Text" },
@@ -29,7 +29,11 @@ const NOTICE_BASES = [
   { value: "quarter_end", label: "zum Quartalsende" },
   { value: "anytime", label: "jederzeit" },
 ];
-const AREAS = Object.entries(AREA_LABELS).map(([value, label]) => ({ value, label }));
+
+function useAreaOptions() {
+  const { data } = useAreas();
+  return (data ?? []).map((a) => ({ value: a.key, label: a.name }));
+}
 
 interface Terms {
   min_term_months?: number | null;
@@ -68,7 +72,7 @@ function keyFrom(label: string, taken: string[]): string {
 function toDraft(t: ContractType | null): Draft {
   return {
     name: t?.name ?? "",
-    area: t?.area ?? "leisure",
+    area: t?.area ?? "",
     terms: { ...((t?.default_terms ?? {}) as Terms) },
     fields: (t?.field_definitions ?? []).map((f) => ({ ...f, optionsText: (f.options ?? []).join(", ") })),
   };
@@ -76,6 +80,7 @@ function toDraft(t: ContractType | null): Draft {
 
 export function ContractTypesPanel({ isAdmin }: { isAdmin: boolean }) {
   const types = useContractTypes();
+  const areaLabel = useAreaLabel();
   const list = (types.data ?? []) as TypeWithCount[];
   const [selected, setSelected] = useState<string | "new" | null>(null);
   const current = list.find((t) => t.id === selected) ?? null;
@@ -98,7 +103,7 @@ export function ContractTypesPanel({ isAdmin }: { isAdmin: boolean }) {
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{t.name}</span>
                     <span className="block truncate text-xs text-muted">
-                      {AREA_LABELS[t.area]} · {t.field_definitions.length}{" "}
+                      {areaLabel(t.area)} · {t.field_definitions.length}{" "}
                       {t.field_definitions.length === 1 ? "Zusatzfeld" : "Zusatzfelder"}
                     </span>
                   </span>
@@ -150,6 +155,7 @@ function TypeForm({
   onDone: (id: string | null) => void;
 }) {
   const client = useQueryClient();
+  const areaOptions = useAreaOptions();
   const [draft, setDraft] = useState<Draft>(() => toDraft(type));
   const setTerm = (key: keyof Terms, value: number | string | null) =>
     setDraft((d) => ({ ...d, terms: { ...d.terms, [key]: value } }));
@@ -213,8 +219,9 @@ function TypeForm({
             <Select
               label="Bereich"
               value={draft.area}
-              onChange={(v) => setDraft((d) => ({ ...d, area: (v ?? "leisure") as Area }))}
-              options={AREAS}
+              onChange={(v) => setDraft((d) => ({ ...d, area: (v ?? "") as Area }))}
+              empty="– auswählen –"
+              options={areaOptions}
             />
           </div>
 
@@ -334,7 +341,7 @@ function TypeForm({
 
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={save.isPending || !draft.name.trim()}>
+            <Button type="submit" disabled={save.isPending || !draft.name.trim() || !draft.area}>
               {type ? "Änderungen speichern" : "Vertragsart anlegen"}
             </Button>
             {type && !used && (
@@ -373,12 +380,13 @@ export function NewContractTypeInline({
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(suggestion);
-  const [area, setArea] = useState<Area>("leisure");
+  const areaOptions = useAreaOptions();
+  const [area, setArea] = useState<Area>("");
   const create = useMutation({
     mutationFn: () =>
       post<ContractType>("/contract-types", {
         name: name.trim(),
-        area,
+        area: area || areaOptions[0]?.value,
         field_definitions: [],
         default_terms: {},
       }),
@@ -417,7 +425,12 @@ export function NewContractTypeInline({
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextInput label="Name der Vertragsart" value={name} onChange={setName} />
-        <Select label="Bereich" value={area} onChange={(v) => setArea((v ?? "leisure") as Area)} options={AREAS} />
+        <Select
+          label="Bereich"
+          value={area || areaOptions[0]?.value || ""}
+          onChange={(v) => setArea((v ?? "") as Area)}
+          options={areaOptions}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" disabled={!name.trim() || create.isPending} onClick={() => create.mutate()}>

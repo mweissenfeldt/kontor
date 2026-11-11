@@ -7,10 +7,9 @@ import { del, post } from "../api";
 import { PageTitle } from "../components/Layout";
 import { daysPhrase, TrafficLight } from "../components/TrafficLight";
 import { EmptyState, ErrorText } from "../components/ui";
-import { useContracts, useContractTypes, usePersons, useViews } from "../queries";
+import { useAreaLabel, useAreas, useContracts, useContractTypes, usePersons, useViews } from "../queries";
 import {
   type Area,
-  AREA_LABELS,
   type Contract,
   DECISION_LABELS,
   formatDate,
@@ -104,14 +103,14 @@ function matchesStatus(c: Contract, status: Status): boolean {
   }
 }
 
-function groupKey(c: Contract, group: Group): string {
+function groupKey(c: Contract, group: Group, areaLabel: (key: string | null) => string): string {
   switch (group) {
     case "holder":
       return c.holder_name ?? "Ohne Vertragsnehmer";
     case "type":
       return c.contract_type_name ?? "Ohne Vertragsart";
     case "area":
-      return c.area ? AREA_LABELS[c.area] : "Ohne Bereich";
+      return areaLabel(c.area);
     case "provider":
       return c.provider_name ?? "Ohne Anbieter";
     default:
@@ -165,6 +164,8 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
   const client = useQueryClient();
   const { data: contracts, error, isPending } = useContracts();
   const types = useContractTypes();
+  const areas = useAreas();
+  const areaLabel = useAreaLabel();
   const persons = usePersons();
   const views = useViews();
   const [params] = useSearchParams();
@@ -226,13 +227,13 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
     if (config.group === "none") return [{ key: "", items: filtered }];
     const map = new Map<string, Contract[]>();
     for (const c of filtered) {
-      const key = groupKey(c, config.group);
+      const key = groupKey(c, config.group, areaLabel);
       map.set(key, [...(map.get(key) ?? []), c]);
     }
     return [...map.entries()]
       .map(([key, items]) => ({ key, items }))
       .sort((a, b) => sum(b.items) - sum(a.items));
-  }, [filtered, config.group]);
+  }, [filtered, config.group, areas.data]);
 
   const counts = Object.fromEntries(
     STATUSES.map((s) => [s.id, (contracts ?? []).filter((c) => matchesStatus(c, s.id)).length]),
@@ -361,9 +362,9 @@ export function ContractsPage({ canCreate }: { canCreate: boolean }) {
             >
               <option value="">Alle Bereiche</option>
               <option value="none">Ohne Bereich</option>
-              {Object.entries(AREA_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
+              {(areas.data ?? []).map((a) => (
+                <option key={a.key} value={a.key}>
+                  {a.name}
                 </option>
               ))}
             </select>

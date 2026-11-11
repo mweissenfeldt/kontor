@@ -6,8 +6,8 @@ import { post, type Session } from "../api";
 import { Card, PageTitle } from "../components/Layout";
 import { daysPhrase, LIGHT, TrafficLight } from "../components/TrafficLight";
 import { EmptyState } from "../components/ui";
-import { useActivity, useContracts, useIntegrationStatus } from "../queries";
-import { AREA_LABELS, type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
+import { useActivity, useAreaLabel, useContracts, useIntegrationStatus } from "../queries";
+import { type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
 import { IntakeHint } from "./IntakePage";
 
 const DAY = 86_400_000;
@@ -273,10 +273,11 @@ function Timeline({ contracts }: { contracts: Contract[] }) {
 }
 
 function AreaCosts({ contracts, total }: { contracts: Contract[]; total: number }) {
+  const areaLabel = useAreaLabel();
   const rows = new Map<string, { label: string; value: number }>();
   for (const c of contracts) {
     const key = c.area ?? "none";
-    const row = rows.get(key) ?? { label: c.area ? AREA_LABELS[c.area] : "Ohne Bereich", value: 0 };
+    const row = rows.get(key) ?? { label: areaLabel(c.area), value: 0 };
     row.value += Number(c.monthly_cost ?? 0);
     rows.set(key, row);
   }

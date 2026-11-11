@@ -62,6 +62,10 @@ TABLES: dict[str, tuple[str, str]] = {
         "Objekt, auf das sich Verträge beziehen (Immobilie, Fahrzeug, Zähler, Gerät).",
     ),
     "provider": ("Stammdaten", "Anbieter bzw. Vertragspartner mit Kontakt- und Zahlungsdaten."),
+    "contract_area": (
+        "Verträge",
+        "Bereich für Auswertungen (Kosten, Übersicht, Metabase); in Stammdaten pflegbar.",
+    ),
     "contract_type": (
         "Verträge",
         "Vertragsart mit Bereich, Zusatzfeld-Definitionen und Standardfristen.",
@@ -171,7 +175,10 @@ COLUMNS: dict[str, str] = {
     "provider.iban": "IBAN des Anbieters (für Kontoabgleich)",
     "provider.creditor_id": "Gläubiger-ID (SEPA, für Kontoabgleich)",
     "contract_type.name": "Name, eindeutig je Haushalt",
-    "contract_type.area": "Bereich für Auswertungen",
+    "contract_type.area": "Kürzel des Bereichs (contract_area.key desselben Haushalts)",
+    "contract_area.key": "Festes Kürzel, eindeutig je Haushalt; wird in contract_type.area gespeichert",
+    "contract_area.name": "Anzeigename, frei änderbar",
+    "contract_area.position": "Reihenfolge in Auswahllisten",
     "contract_type.field_definitions": "Zusatzfelder als JSON-Liste: key, label, type, unit, options",
     "contract_type.default_terms": "Vorschlagswerte für Laufzeit und Frist beim Anlegen",
     "contract.title": "Bezeichnung des Vertrags",

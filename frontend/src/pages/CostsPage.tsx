@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 
 import { Card, PageTitle } from "../components/Layout";
 import { EmptyState } from "../components/ui";
-import { useContracts } from "../queries";
-import { AREA_LABELS, type Contract, formatMoney } from "../types";
+import { useAreaLabel, useContracts } from "../queries";
+import { type Contract, formatMoney } from "../types";
 
 interface Row {
   key: string;
@@ -65,6 +65,7 @@ function Bars({ rows, total }: { rows: Row[]; total: number }) {
 
 export function CostsPage() {
   const { data: contracts = [], isPending } = useContracts();
+  const areaLabel = useAreaLabel();
   const running = contracts.filter((c) => c.status === "active" || c.status === "cancelled");
   const monthly = running.reduce((s, c) => s + Number(c.monthly_cost ?? 0), 0);
   const withoutPrice = running.filter((c) => !c.monthly_cost).length;
@@ -82,7 +83,7 @@ export function CostsPage() {
 
   const byArea = groupBy(
     running,
-    (c) => (c.area ? [c.area, AREA_LABELS[c.area]] : ["none", "Ohne Bereich"]),
+    (c) => (c.area ? [c.area, areaLabel(c.area)] : ["none", "Ohne Bereich"]),
     "area",
   );
   const byPerson = groupBy(

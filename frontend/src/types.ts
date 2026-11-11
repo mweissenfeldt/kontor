@@ -1,23 +1,13 @@
-export type Area =
-  | "energy"
-  | "insurance"
-  | "housing"
-  | "mobility"
-  | "communication"
-  | "finance"
-  | "leisure"
-  | "health";
+/** Key of an area (Bereich); names come from the master data (/api/areas). */
+export type Area = string;
 
-export const AREA_LABELS: Record<Area, string> = {
-  energy: "Energie",
-  insurance: "Absicherung",
-  housing: "Wohnen",
-  mobility: "Mobilität",
-  communication: "Kommunikation",
-  finance: "Finanzen",
-  leisure: "Freizeit",
-  health: "Gesundheit",
-};
+export interface AreaItem {
+  id: string;
+  key: string;
+  name: string;
+  position: number;
+  type_count: number;
+}
 
 export interface FieldDefinition {
   key: string;

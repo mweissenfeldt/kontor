@@ -8,15 +8,17 @@ import { Card, PageTitle } from "../components/Layout";
 import { Button, ErrorText } from "../components/ui";
 import { useObjects, usePersons, useProviders } from "../queries";
 import { OBJECT_KIND_LABELS } from "../types";
+import { AreasPanel } from "./AreasPanel";
 import { ContractTypesPanel } from "./ContractTypesPanel";
 
-type Tab = "persons" | "providers" | "objects" | "types";
+type Tab = "persons" | "providers" | "objects" | "types" | "areas";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "persons", label: "Personen" },
   { id: "providers", label: "Anbieter" },
   { id: "objects", label: "Objekte" },
   { id: "types", label: "Vertragsarten" },
+  { id: "areas", label: "Bereiche" },
 ];
 
 interface FieldSpec {
@@ -27,7 +29,7 @@ interface FieldSpec {
   required?: boolean;
 }
 
-const FIELDS: Record<Exclude<Tab, "types">, FieldSpec[]> = {
+const FIELDS: Record<Exclude<Tab, "types" | "areas">, FieldSpec[]> = {
   persons: [
     { key: "name", label: "Name", required: true },
     { key: "relationship_label", label: "Beziehung" },
@@ -62,7 +64,7 @@ export function MasterDataPage({ session }: { session: Session }) {
   const tab = (TABS.some((t) => t.id === params.get("reiter")) ? params.get("reiter") : "persons") as Tab;
   const setTab = (id: Tab) => setParams(id === "persons" ? {} : { reiter: id }, { replace: true });
   const queries = { persons: usePersons(), providers: useProviders(), objects: useObjects() };
-  const items = (tab === "types" ? [] : (queries[tab].data ?? [])) as unknown as Item[];
+  const items = (tab === "types" || tab === "areas" ? [] : (queries[tab].data ?? [])) as unknown as Item[];
   const canWrite = session.user.role !== "restricted";
 
   return (
@@ -88,6 +90,8 @@ export function MasterDataPage({ session }: { session: Session }) {
       <div className={`grid gap-4 ${tab === "types" ? "lg:grid-cols-[20rem_minmax(0,1fr)]" : "lg:grid-cols-[1fr_22rem]"}`}>
         {tab === "types" ? (
           <ContractTypesPanel isAdmin={session.user.role === "admin"} />
+        ) : tab === "areas" ? (
+          <AreasPanel isAdmin={session.user.role === "admin"} />
         ) : (
           <ItemList
             key={tab}
@@ -108,7 +112,7 @@ function ItemList({
   isAdmin,
   canWrite,
 }: {
-  tab: Exclude<Tab, "types">;
+  tab: Exclude<Tab, "types" | "areas">;
   items: Item[];
   isAdmin: boolean;
   canWrite: boolean;
@@ -174,7 +178,7 @@ function ItemList({
   );
 }
 
-function ItemForm({ tab, item, onDone }: { tab: Exclude<Tab, "types">; item: Item | null; onDone: () => void }) {
+function ItemForm({ tab, item, onDone }: { tab: Exclude<Tab, "types" | "areas">; item: Item | null; onDone: () => void }) {
   const client = useQueryClient();
   const fields = FIELDS[tab];
   const initial = Object.fromEntries(fields.map((f) => [f.key, item?.[f.key] ?? null]));

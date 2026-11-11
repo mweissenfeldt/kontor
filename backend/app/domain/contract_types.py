@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from app.domain.custom_fields import FieldDefinition
@@ -62,3 +63,15 @@ def field_changes(old: list[dict], new: list[dict]) -> FieldChanges:
     removed = [d for k, d in before.items() if k not in after]
     retyped = [d for k, d in before.items() if k in after and after[k].type != d.type]
     return FieldChanges(removed, retyped)
+
+
+def make_key(name: str, taken: set[str], max_length: int = 32) -> str:
+    """Stable key from a display name: "Haus & Garten" → "haus_garten" (unique in `taken`)."""
+    base = name.lower()
+    for umlaut, plain in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        base = base.replace(umlaut, plain)
+    base = re.sub(r"[^a-z0-9]+", "_", base).strip("_")[: max_length - 3] or "bereich"
+    key, n = base, 2
+    while key in taken:
+        key, n = f"{base}_{n}", n + 1
+    return key

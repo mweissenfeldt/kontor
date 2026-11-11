@@ -26,6 +26,8 @@ from app.models.base import Base, HouseholdMixin, IdMixin, TimestampMixin
 
 
 class Area(StrEnum):
+    """Keys of the areas every household starts with (see contract_area for names)."""
+
     ENERGY = "energy"  # Energie
     INSURANCE = "insurance"  # Absicherung
     HOUSING = "housing"  # Wohnen
@@ -34,6 +36,7 @@ class Area(StrEnum):
     FINANCE = "finance"  # Finanzen
     LEISURE = "leisure"  # Freizeit
     HEALTH = "health"  # Gesundheit
+    BUSINESS = "business"  # Business
 
 
 class ObjectKind(StrEnum):
@@ -139,12 +142,25 @@ class Provider(IdMixin, TimestampMixin, HouseholdMixin, Base):
     creditor_id: Mapped[str | None] = mapped_column(String(35))  # Gläubiger-ID
 
 
+class ContractArea(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    """Area for reports (Kosten, Übersicht, Metabase); editable in Stammdaten."""
+
+    __tablename__ = "contract_area"
+    __table_args__ = (UniqueConstraint("household_id", "key"),)
+
+    # Stable key stored in contract_type.area; the name may change freely.
+    key: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(100))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class ContractType(IdMixin, TimestampMixin, HouseholdMixin, Base):
     __tablename__ = "contract_type"
     __table_args__ = (UniqueConstraint("household_id", "name"),)
 
     name: Mapped[str] = mapped_column(String(100))
-    area: Mapped[Area] = mapped_column(str_enum(Area))
+    # Key of a contract_area of the same household.
+    area: Mapped[str] = mapped_column(String(32))
     # [{"key": "sum_insured", "label": "Versicherungssumme", "type": "money"}, ...]
     field_definitions: Mapped[list[dict]] = mapped_column(JSONB, default=list)
     # Default terms suggested when a contract of this type is created.

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app import worker
 from app.api import (
+    areas,
     auth,
     catalog,
     contracts,
@@ -36,6 +37,7 @@ app.include_router(master_data.persons)
 app.include_router(master_data.objects)
 app.include_router(master_data.providers)
 app.include_router(catalog.router)
+app.include_router(areas.router)
 app.include_router(contracts.router)
 app.include_router(wallos.router)
 app.include_router(planning.router)

@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.contract_types import TermsError, check_default_terms, field_changes
+from app.domain.contract_types import TermsError, check_default_terms, field_changes, make_key
 
 
 def test_valid_terms_pass_and_empty_values_drop():
@@ -49,3 +49,13 @@ def test_field_changes():
     changes = field_changes(old, new)
     assert [d.key for d in changes.removed] == ["b"]
     assert [d.key for d in changes.retyped] == ["c"]
+
+
+def test_make_key():
+    assert make_key("Business", set()) == "business"
+    assert make_key("Haus & Garten", set()) == "haus_garten"
+    assert make_key("Größere Ausgaben", set()) == "groessere_ausgaben"
+    assert make_key("Business", {"business"}) == "business_2"
+    assert make_key("Business", {"business", "business_2"}) == "business_3"
+    assert make_key("!!!", set()) == "bereich"
+    assert len(make_key("x" * 80, set())) <= 32
