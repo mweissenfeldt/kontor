@@ -7,19 +7,12 @@ import { Card, PageTitle } from "../components/Layout";
 import { daysPhrase, LIGHT, TrafficLight } from "../components/TrafficLight";
 import { EmptyState } from "../components/ui";
 import { useActivity, useAreaLabel, useContracts, useIntegrationStatus } from "../queries";
-import { type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
+import { careReason, type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
 import { IntakeHint } from "./IntakePage";
 import { WelcomeCard } from "../help/WelcomeCard";
 
 const DAY = 86_400_000;
 const HORIZON_DAYS = 365;
-
-function careReason(c: Contract): string | null {
-  if (!c.start_date) return "Vertragsbeginn fehlt";
-  if (c.notice_amount === null) return "Kündigungsfrist fehlt";
-  if (!c.monthly_cost) return "Preis fehlt";
-  return null;
-}
 
 function greeting(): string {
   const hour = new Date().getHours();
@@ -125,7 +118,7 @@ export function OverviewPage({ session }: { session: Session }) {
 
         <Card
           title="Pflege"
-          description="Hier fehlen Angaben für die Fristberechnung"
+          description="Hier fehlen Angaben für Fristen, Kosten oder Zahlungstermine"
           action={<Wrench className="h-5 w-5 text-muted" strokeWidth={1.75} />}
         >
           {failedSync > 0 && (

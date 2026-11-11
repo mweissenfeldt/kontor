@@ -263,3 +263,151 @@ def test_cost_of_inaction_yearly_price():
 
 def test_cost_of_inaction_indefinite_is_one_month():
     assert cost_of_inaction(Decimal("120.00"), 12, renewal_months=None) == Decimal("10.00")
+
+
+# --- payment in advance, due date as anchor, not cancellable ---------------------
+
+TODAY = date(2026, 11, 11)
+
+
+def test_indefinite_prepaid_yearly_ends_with_paid_year():
+    """Thermotec: maintenance paid each October; decide before the paid year ends."""
+    result = compute_deadline(
+        terms(
+            start=None,
+            min_term_months=0,
+            renewal_months=None,
+            notice=Notice(1, NoticeUnit.MONTHS),
+            payment_months=12,
+            payment_due=date(2025, 10, 15),
+        ),
+        TODAY,
+    )
+    assert result.term_end == date(2027, 10, 14)
+    assert result.last_cancellation_day == date(2027, 9, 14)
+    assert result.prepaid is True
+    assert result.assumed_start is False
+    assert "im Voraus" in result.rule
+
+
+def test_prepaid_period_still_reachable_this_year():
+    result = compute_deadline(
+        terms(
+            start=None,
+            min_term_months=0,
+            renewal_months=None,
+            notice=Notice(1, NoticeUnit.MONTHS),
+            payment_months=12,
+            payment_due=date(2026, 3, 1),
+        ),
+        TODAY,
+    )
+    assert result.term_end == date(2027, 2, 28)
+    assert result.last_cancellation_day == date(2027, 1, 31)
+
+
+def test_prepaid_uses_start_when_due_date_missing():
+    result = compute_deadline(
+        terms(
+            start=date(2024, 10, 15),
+            min_term_months=12,
+            renewal_months=None,
+            notice=Notice(1, NoticeUnit.MONTHS),
+            payment_months=12,
+        ),
+        TODAY,
+    )
+    assert result.term_end == date(2027, 10, 14)
+    assert result.prepaid is True
+
+
+def test_minimum_term_still_wins_while_reachable():
+    result = compute_deadline(
+        terms(
+            start=date(2026, 6, 1),
+            min_term_months=24,
+            renewal_months=None,
+            notice=Notice(1, NoticeUnit.MONTHS),
+            payment_months=12,
+        ),
+        TODAY,
+    )
+    assert result.term_end == date(2028, 5, 31)
+    assert result.prepaid is False
+
+
+def test_monthly_payment_stays_cancellable_any_month():
+    result = compute_deadline(
+        terms(
+            start=date(2024, 1, 1),
+            min_term_months=0,
+            renewal_months=None,
+            notice=Notice(1, NoticeUnit.MONTHS),
+            basis=NoticeBasis.MONTH_END,
+            payment_months=1,
+            payment_due=date(2026, 1, 1),
+        ),
+        TODAY,
+    )
+    assert result.term_end == date(2026, 12, 31)
+    assert result.prepaid is False
+
+
+def test_due_date_replaces_missing_start_for_renewing_contract():
+    """Kfz insurance paid in March, renews yearly; start date unknown."""
+    result = compute_deadline(
+        terms(
+            start=None,
+            min_term_months=12,
+            renewal_months=12,
+            notice=Notice(1, NoticeUnit.MONTHS),
+            payment_months=12,
+            payment_due=date(2027, 3, 1),  # next payment, in the future
+        ),
+        TODAY,
+    )
+    assert result.term_end == date(2027, 2, 28)
+    assert result.last_cancellation_day == date(2027, 1, 31)
+    assert result.assumed_start is True
+    assert "angenommen" in result.rule
+
+
+def test_due_date_does_not_override_known_start():
+    result = compute_deadline(
+        terms(start=date(2025, 1, 1), payment_months=12, payment_due=date(2026, 3, 1)),
+        TODAY,
+    )
+    assert result.term_end == date(2027, 12, 31)
+    assert result.assumed_start is False
+
+
+def test_prepaid_without_any_anchor_has_no_deadline():
+    result = compute_deadline(
+        terms(start=None, renewal_months=None, payment_months=12),
+        TODAY,
+    )
+    assert result.traffic_light == TrafficLight.GREY
+    assert result.term_end is None
+
+
+def test_not_cancellable_has_no_deadline_and_says_so():
+    result = compute_deadline(
+        terms(basis=NoticeBasis.NONE, notice=None, payment_months=12, payment_due=date(2026, 3, 1)),
+        TODAY,
+    )
+    assert result.not_cancellable is True
+    assert result.term_end is None and result.last_cancellation_day is None
+    assert result.rule == "nicht kündbar (z. B. Steuer oder Gebühr)"
+
+
+def test_cancelled_contract_ignores_payment_anchor():
+    result = compute_deadline(
+        terms(cancelled_to=date(2027, 2, 28), payment_months=12, payment_due=date(2026, 3, 1)),
+        TODAY,
+    )
+    assert result.cancelled is True
+    assert result.term_end == date(2027, 2, 28)
+
+
+def test_cost_of_inaction_for_prepaid_year():
+    assert cost_of_inaction(Decimal("50"), 1, 12) == Decimal("600.00")

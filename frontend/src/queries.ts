@@ -4,6 +4,7 @@ import { api } from "./api";
 import type {
   AreaItem,
   CheckRule,
+  PaymentForecast,
   MeterItem,
   ActivityItem,
   Contract,
@@ -41,6 +42,9 @@ export function useAreaLabel() {
 
 export const useCheckRules = () =>
   useQuery({ queryKey: ["check-rules"], queryFn: () => api<CheckRule[]>("/check-rules") });
+
+export const usePayments = () =>
+  useQuery({ queryKey: ["payments"], queryFn: () => api<PaymentForecast>("/payments") });
 
 export const useMeters = () =>
   useQuery({ queryKey: ["meters"], queryFn: () => api<MeterItem[]>("/meters") });

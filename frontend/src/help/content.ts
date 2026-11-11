@@ -52,7 +52,7 @@ export const GLOSSARY: { term: string; text: string }[] = [
   },
   {
     term: "Ampel",
-    text: "Rot: Kündigungstag in weniger als 30 Tagen. Gelb: in weniger als 90 Tagen. Grün: später. Grau: Kontor fehlen Angaben, um den Tag zu berechnen.",
+    text: "Rot: Kündigungstag in weniger als 30 Tagen. Gelb: in weniger als 90 Tagen. Grün: später. Grau: Kontor fehlen Angaben, um den Tag zu berechnen, oder der Vertrag ist nicht kündbar (Steuer, Gebühr).",
   },
   {
     term: "Vertragsart",
@@ -76,7 +76,11 @@ export const GLOSSARY: { term: string; text: string }[] = [
   },
   {
     term: "Pflege",
-    text: "Verträge, bei denen Angaben fehlen, meist Beginn oder Kündigungsfrist. Ohne sie kann Kontor keinen Kündigungstag berechnen.",
+    text: "Verträge, bei denen Angaben fehlen: Beginn, Kündigungsfrist, Preis oder bei seltener Zahlung „Fällig am“. Ohne sie fehlen Kündigungstag, Kosten oder Liquiditätsvorschau.",
+  },
+  {
+    term: "Fällig am",
+    text: "Ein Tag, an dem der Vertrag bezahlt wird. Mit der Zahlungsweise (monatlich, jährlich …) weiß Kontor, wann jede weitere Zahlung kommt.",
   },
   {
     term: "Fundstelle",
@@ -147,7 +151,8 @@ export const TOPICS: HelpTopic[] = [
       {
         heading: "Oben",
         points: [
-          "Kosten pro Monat, der Kündigungstag mit Ampel und der nächste sinnvolle Schritt.",
+          "Kosten pro Monat (mit der nächsten Zahlung, wenn „Fällig am“ eingetragen ist), der Kündigungstag mit Ampel und der nächste sinnvolle Schritt.",
+          "Bei Verträgen, die du im Voraus bezahlst (etwa jährlich), legt Kontor den Kündigungstag vor das Ende des bezahlten Zeitraums, auch wenn der Vertrag rechtlich früher kündbar wäre. Fehlt der Vertragsbeginn, rechnet Kontor das Vertragsjahr ab „Fällig am“ und schreibt „angenommen“ dazu.",
           "Entscheidung: „Behalten“, „Kündigen“ oder „Später entscheiden“, mit Notiz und optional einer Wiedervorlage. Zur Wiedervorlage erinnert Kontor wie an einen Kündigungstag.",
         ],
       },
@@ -194,6 +199,8 @@ export const TOPICS: HelpTopic[] = [
           "Bezeichnung eintragen, Vertragsart wählen: Sie schlägt Laufzeit und Kündigungsfrist vor. Fehlt die passende Art, legst du sie mit „+ Neue Vertragsart“ direkt an.",
           "Für einen Kündigungstag braucht Kontor Beginn, Mindestlaufzeit, Verlängerung und Kündigungsfrist. Die Werte stehen im Vertrag oder in den Bedingungen.",
           "Den Preis trägst du nach dem Speichern im Reiter „Preise“ ein.",
+          "Unter „Zahlung“: Zahlungsweise und „Fällig am“, also ein Tag, an dem bezahlt wird (z. B. 01.03. für die Kfz-Steuer). Daraus entstehen die Liquiditätsvorschau und bei Jahreszahlung der Kündigungstag.",
+          "Steuern und Gebühren (Kfz-Steuer, Rundfunkbeitrag): Fristart „nicht kündbar“. Sie zählen bei den Kosten mit, brauchen aber keinen Kündigungstag.",
         ],
       },
     ],
@@ -257,6 +264,8 @@ export const TOPICS: HelpTopic[] = [
         heading: "Was du siehst",
         points: [
           "Alle laufenden Verträge, umgerechnet auf einen Monat; dazu das Jahr. Verträge ohne Preis zählen nicht mit und werden extra genannt.",
+          "„Zahlungen der nächsten 12 Monate“: was in welchem Monat wirklich abgebucht wird. Jährliche Zahlungen wie Kfz-Steuer oder Wartung stehen in ihrem Monat, so siehst du die dicken Brocken früh. Die gestrichelte Linie ist der Durchschnitt; ein Klick auf einen Monat zeigt die einzelnen Zahlungen.",
+          "Damit eine Zahlung im richtigen Monat steht, braucht der Vertrag Zahlungsweise und „Fällig am“. Fehlt das Datum, steht der Vertrag unter der Vorschau. Monatliche Zahlungen ohne Datum rechnet Kontor zum Monatsersten.",
           "Nach Bereich, nach Vertragsnehmer, nach Zahlungsweg und die zehn größten Posten.",
           "Ein Klick auf einen Balken öffnet die Vertragsliste mit genau diesen Verträgen; bei den größten Posten den Vertrag selbst.",
         ],

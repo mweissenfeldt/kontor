@@ -32,6 +32,7 @@ const NOTICE_BASES = [
   { value: "month_end", label: "zum Monatsende" },
   { value: "quarter_end", label: "zum Quartalsende" },
   { value: "anytime", label: "jederzeit" },
+  { value: "none", label: "nicht kündbar (Steuer, Gebühr)" },
 ];
 const FREQUENCIES = [
   { value: "1", label: "monatlich" },
@@ -141,7 +142,15 @@ export function ContractFormPage({ session }: { session: Session }) {
                 .join(", ") || undefined
             : "Pflichtfeld ist nur die Bezeichnung. Mit Beginn und Kündigungsfrist berechnet Kontor den Kündigungstag."
         }
-        action={contract.data && <TrafficLight light={contract.data.deadline.traffic_light} withLabel />}
+        action={
+          contract.data && (
+            <TrafficLight
+              light={contract.data.deadline.traffic_light}
+              withLabel
+              label={contract.data.deadline.not_cancellable ? "nicht kündbar" : undefined}
+            />
+          )
+        }
       >
         {isNew ? "Neuer Vertrag" : form.title || "Vertrag"}
       </PageTitle>
@@ -339,6 +348,13 @@ export function ContractFormPage({ session }: { session: Session }) {
                 options={FREQUENCIES}
               />
               <TextInput
+                label="Fällig am"
+                type="date"
+                value={form.payment_due_date}
+                onChange={(v) => set("payment_due_date", toText(v))}
+                hint="Ein Zahlungstermin, z. B. die letzte oder nächste Abbuchung"
+              />
+              <TextInput
                 label="Zahlungsweg"
                 value={form.payment_method}
                 onChange={(v) => set("payment_method", toText(v))}
@@ -430,13 +446,20 @@ function CustomField({
 
 function Summary({ contract }: { contract: Contract }) {
   const d = contract.deadline;
+  const rare = (contract.payment_frequency_months ?? 1) > 1;
   const next = d.cancelled
     ? "Kündigungsbestätigung prüfen und in Paperless ablegen."
-    : d.last_cancellation_day && contract.cost_of_inaction
-      ? `Entscheiden, ob der Vertrag bleibt. Ohne Kündigung kostet die nächste Verlängerung ${formatMoney(contract.cost_of_inaction)}.`
-      : d.last_cancellation_day
-        ? "Preis erfassen, dann zeigt Kontor die Kosten einer Verlängerung."
-        : "Vertragsbeginn und Kündigungsfrist eintragen.";
+    : d.not_cancellable
+      ? "Nichts zu entscheiden. Die Zahlungen stehen in der Liquiditätsvorschau unter Kosten."
+      : d.last_cancellation_day && contract.cost_of_inaction
+        ? `Entscheiden, ob der Vertrag bleibt. Ohne Kündigung ${
+            d.prepaid ? "ist die nächste Zahlung" : "kostet die nächste Verlängerung"
+          } ${formatMoney(contract.cost_of_inaction)}.`
+        : d.last_cancellation_day
+          ? "Preis erfassen, dann zeigt Kontor die Kosten einer Verlängerung."
+          : rare
+            ? "Vertragsbeginn oder „Fällig am“ und Kündigungsfrist eintragen."
+            : "Vertragsbeginn und Kündigungsfrist eintragen."
   return (
     <div className="mb-6 space-y-3">
       <section className="grid divide-y divide-line rounded-[var(--radius-panel)] border border-line bg-surface md:grid-cols-[1fr_1.4fr_1.4fr] md:divide-x md:divide-y-0">
@@ -445,13 +468,20 @@ function Summary({ contract }: { contract: Contract }) {
           <p className="tabular mt-1 text-[26px] font-semibold tracking-tight">
             {formatMoney(contract.monthly_cost)}
           </p>
+          {contract.next_payment_due && contract.next_payment_amount && (
+            <p className="mt-1 text-sm text-muted">
+              Nächste Zahlung {formatMoney(contract.next_payment_amount)} am {formatDate(contract.next_payment_due)}
+            </p>
+          )}
         </div>
         <div className="p-5">
           <p className="text-[13px] text-muted">Kündigen bis</p>
           <p className="mt-1 text-[22px] font-semibold tracking-tight">
             {d.cancelled
               ? `gekündigt zum ${formatDate(d.term_end)}`
-              : d.last_cancellation_day
+              : d.not_cancellable
+                ? "nicht kündbar"
+                : d.last_cancellation_day
                 ? formatDate(d.last_cancellation_day)
                 : "noch unbekannt"}
             {d.last_cancellation_day && !d.cancelled && (

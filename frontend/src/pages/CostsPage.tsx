@@ -5,6 +5,7 @@ import { Card, PageTitle } from "../components/Layout";
 import { EmptyState } from "../components/ui";
 import { useAreaLabel, useContracts } from "../queries";
 import { type Contract, formatMoney } from "../types";
+import { LiquidityCard } from "./LiquidityCard";
 
 interface Row {
   key: string;
@@ -104,7 +105,7 @@ export function CostsPage() {
 
   return (
     <>
-      <PageTitle description="Laufende Verträge, umgerechnet auf einen Monat. Arbeitspreise je kWh sind noch nicht enthalten.">
+      <PageTitle description="Laufende Verträge: wann welche Zahlung fällig wird und was sie umgerechnet pro Monat kosten. Arbeitspreise je kWh sind noch nicht enthalten.">
         Kosten
       </PageTitle>
 
@@ -124,6 +125,10 @@ export function CostsPage() {
           </p>
         </div>
       </section>
+
+      <div className="mb-6">
+        <LiquidityCard />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Nach Bereich" description="pro Monat · anklicken zeigt die Verträge">

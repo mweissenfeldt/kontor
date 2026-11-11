@@ -28,6 +28,7 @@ const NOTICE_BASES = [
   { value: "month_end", label: "zum Monatsende" },
   { value: "quarter_end", label: "zum Quartalsende" },
   { value: "anytime", label: "jederzeit" },
+  { value: "none", label: "nicht kündbar (Steuer, Gebühr)" },
 ];
 
 function useAreaOptions() {

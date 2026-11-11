@@ -212,6 +212,8 @@ class Contract(IdMixin, TimestampMixin, HouseholdMixin, Base):
 
     contract_date: Mapped[date | None] = mapped_column(Date)
     payment_frequency_months: Mapped[int | None] = mapped_column(Integer)
+    # Any one due date; with the frequency it gives the payment schedule.
+    payment_due_date: Mapped[date | None] = mapped_column(Date)
     payment_method: Mapped[str | None] = mapped_column(String(50))
     mandate_reference: Mapped[str | None] = mapped_column(String(35))
     responsible_user_id: Mapped[uuid.UUID | None] = mapped_column(

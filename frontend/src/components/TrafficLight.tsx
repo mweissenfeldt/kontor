@@ -7,8 +7,8 @@ export const LIGHT: Record<Light, { label: string; dot: string; chip: string }> 
   grey: { label: "Angaben fehlen", dot: "bg-unknown", chip: "bg-unknown-soft text-muted" },
 };
 
-export function TrafficLight({ light, withLabel = false }: { light: Light; withLabel?: boolean }) {
-  const style = LIGHT[light];
+export function TrafficLight({ light, withLabel = false, label }: { light: Light; withLabel?: boolean; label?: string }) {
+  const style = { ...LIGHT[light], label: label ?? LIGHT[light].label };
   if (withLabel) {
     return (
       <span

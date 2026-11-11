@@ -15,6 +15,7 @@ from app.api import (
     intake,
     integrations,
     master_data,
+    payments,
     planning,
     users,
     views,
@@ -50,6 +51,7 @@ app.include_router(documents.router)
 app.include_router(extractions.router)
 app.include_router(intake.router)
 app.include_router(integrations.router)
+app.include_router(payments.router)
 
 
 @app.get("/api/health")

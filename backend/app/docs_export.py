@@ -194,12 +194,15 @@ COLUMNS: dict[str, str] = {
     "contract.renewal_months": "Verlängerung in Monaten; leer = unbefristet (Fristen-Engine)",
     "contract.notice_amount": "Kündigungsfrist, Zahl (Fristen-Engine)",
     "contract.notice_unit": "Kündigungsfrist, Einheit (Fristen-Engine)",
-    "contract.notice_basis": "Fristart: zum Laufzeitende, Monatsende, Quartalsende, jederzeit",
+    "contract.notice_basis": "Fristart: zum Laufzeitende, Monatsende, Quartalsende, jederzeit, "
+    "nicht kündbar (Steuern, Gebühren)",
     "contract.cancelled_to": "Gekündigt zum (Datum); dann keine weitere Frist",
     "contract.cancellation_sent_on": "Kündigungsschreiben verschickt am (Status „Bestätigung offen“)",
     "contract.cancellation_confirmed_on": "Kündigungsbestätigung erhalten am",
     "contract.contract_date": "Abschlussdatum (für Prüfregeln)",
     "contract.payment_frequency_months": "Zahlungsweise in Monaten (1, 3, 6, 12)",
+    "contract.payment_due_date": "Fällig am: ein beliebiger Zahlungstermin; mit der Zahlungsweise "
+    "ergibt sich der Zahlungsplan (Liquiditätsvorschau, Fristen bei Vorauszahlung)",
     "contract.payment_method": "Zahlungsweg (frei, z. B. Lastschrift)",
     "contract.mandate_reference": "SEPA-Mandatsreferenz (für Kontoabgleich)",
     "contract.responsible_user_id": "Zuständiges Konto: bekommt Erinnerungen, darf bearbeiten",

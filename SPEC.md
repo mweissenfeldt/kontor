@@ -100,6 +100,11 @@ Die Engine berechnet aus vier Eingaben das nächste Laufzeitende und den letzten
 3. Bei "unbefristet" nach Ablauf der Mindestlaufzeit: frühestes Ende = heute + Kündigungsfrist, aufgerundet auf die Fristart.
 4. Kosten bei Nichthandeln = Preis × Verlängerungszeitraum, als Satz angezeigt ("verlängert sich am … um 12 Monate, das sind … €").
 5. Ampel: rot < 30 Tage, gelb < 90 Tage, grün sonst; grau, wenn Angaben fehlen.
+6. Vorauszahlung (ergänzt 11.11.2026): Ein unbefristeter Vertrag, der seltener als monatlich bezahlt wird, wird zum Ende des bezahlten Zeitraums entschieden statt „heute + Frist“. Die Zeiträume laufen ab „Fällig am“, sonst ab Beginn; Kosten bei Nichthandeln = nächste Zahlung.
+7. Fehlt der Beginn, ersetzt „Fällig am“ ihn bei Verträgen mit Verlängerung (Vertragsjahr ab Fälligkeit, als „angenommen“ gekennzeichnet).
+8. Fristart „nicht kündbar“ (Steuern, Gebühren): keine Frist, keine Ampel, kein Pflegehinweis; die Kosten zählen mit.
+
+**Zahlungsplan und Liquiditätsvorschau (ergänzt 11.11.2026):** Am Vertrag „Fällig am“ (ein beliebiger Zahlungstermin); mit der Zahlungsweise ergeben sich alle Fälligkeiten. Die Seite „Kosten“ zeigt die Zahlungen der nächsten 12 Monate je Monat (Betrag = Festpreise für den Zahlungszeitraum zum Preisstand am Fälligkeitstag), gekündigte Verträge bis zum Kündigungstermin. Monatliche Zahlungen ohne Datum gelten zum Monatsersten; seltenere ohne Datum werden getrennt aufgeführt.
 
 **Prüfregeln als Hinweis, nicht als Rechtsauskunft**
 

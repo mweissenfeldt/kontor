@@ -123,7 +123,7 @@ export interface MeterItem {
 }
 
 export type NoticeUnit = "days" | "weeks" | "months";
-export type NoticeBasis = "term_end" | "month_end" | "quarter_end" | "anytime";
+export type NoticeBasis = "term_end" | "month_end" | "quarter_end" | "anytime" | "none";
 export type ContractStatus = "draft" | "active" | "cancelled" | "ended";
 export type PartyRole = "holder" | "insured" | "authorized" | "beneficiary";
 export type PriceKind = "premium" | "installment" | "base_price" | "unit_price";
@@ -160,6 +160,7 @@ export interface ContractInput {
   cancelled_to: string | null;
   contract_date: string | null;
   payment_frequency_months: number | null;
+  payment_due_date: string | null;
   payment_method: string | null;
   mandate_reference: string | null;
   responsible_user_id: string | null;
@@ -188,6 +189,8 @@ export interface Contract extends ContractInput {
   prices: Price[];
   monthly_cost: string | null;
   cost_of_inaction: string | null;
+  next_payment_due: string | null;
+  next_payment_amount: string | null;
   deadline: {
     term_end: string | null;
     last_cancellation_day: string | null;
@@ -195,6 +198,9 @@ export interface Contract extends ContractInput {
     traffic_light: TrafficLight;
     rule: string;
     cancelled: boolean;
+    prepaid: boolean;
+    assumed_start: boolean;
+    not_cancellable: boolean;
   };
   hints: string[];
   field_sources: Record<string, string>;
@@ -221,6 +227,7 @@ export const emptyContract = (): ContractInput => ({
   cancelled_to: null,
   contract_date: null,
   payment_frequency_months: null,
+  payment_due_date: null,
   payment_method: null,
   mandate_reference: null,
   responsible_user_id: null,
@@ -328,6 +335,7 @@ export const FIELD_LABELS: Record<string, string> = {
   cancelled_to: "Gekündigt zum",
   contract_date: "Vertragsdatum",
   payment_frequency_months: "Zahlungsweise",
+  payment_due_date: "Fällig am",
   payment_method: "Zahlungsweg",
   mandate_reference: "Mandatsreferenz",
   responsible_user_id: "Zuständig",
@@ -418,4 +426,37 @@ export interface IntakeOverview {
   tagged: { paperless_id: number; title: string; created: string | null }[];
   tag: string;
   tag_error: string | null;
+}
+
+/** What is missing for deadlines, costs or the payment schedule; null if nothing. */
+export function careReason(c: Contract): string | null {
+  if (c.status === "ended") return null;
+  const d = c.deadline;
+  const rare = (c.payment_frequency_months ?? 1) > 1;
+  if (!d.not_cancellable && !d.cancelled && !d.term_end) {
+    if (c.notice_amount === null) return "Kündigungsfrist fehlt";
+    if (rare && !c.start_date) return "Vertragsbeginn oder Fälligkeit fehlt";
+    return "Vertragsbeginn fehlt";
+  }
+  if (!c.monthly_cost) return "Preis fehlt";
+  if (rare && !c.payment_due_date) return "Fälligkeit fehlt";
+  return null;
+}
+
+export interface PaymentItem {
+  contract_id: string;
+  title: string;
+  due: string;
+  amount: string;
+  every_months: number;
+  estimated: boolean;
+}
+
+export interface PaymentForecast {
+  start: string;
+  end: string;
+  months: { month: string; total: string; payments: PaymentItem[] }[];
+  total: string;
+  unscheduled: { contract_id: string; title: string; every_months: number; amount: string }[];
+  without_price: number;
 }

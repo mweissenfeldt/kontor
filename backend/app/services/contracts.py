@@ -34,6 +34,7 @@ AUDITED_FIELDS = (
     "cancelled_to",
     "contract_date",
     "payment_frequency_months",
+    "payment_due_date",
     "payment_method",
     "mandate_reference",
     "responsible_user_id",
@@ -58,6 +59,8 @@ def terms_of(contract: Contract) -> deadlines.ContractTerms:
         notice=notice,
         basis=contract.notice_basis,
         cancelled_to=contract.cancelled_to,
+        payment_months=contract.payment_frequency_months,
+        payment_due=contract.payment_due_date,
     )
 
 
@@ -70,12 +73,17 @@ def current_prices(prices: list[PricePeriod], today: date) -> list[PricePeriod]:
     return list(latest.values())
 
 
-def monthly_cost(prices: list[PricePeriod], today: date) -> Decimal | None:
-    fixed = [p for p in current_prices(prices, today) if p.kind in _FIXED_KINDS]
+def period_cost(prices: list[PricePeriod], at: date, months: int) -> Decimal | None:
+    """Fixed cost for `months` months at the prices valid on `at` (rounded once)."""
+    fixed = [p for p in current_prices(prices, at) if p.kind in _FIXED_KINDS]
     if not fixed:
         return None
-    total = sum((p.amount / p.interval_months for p in fixed), Decimal(0))
+    total = sum((p.amount * months / p.interval_months for p in fixed), Decimal(0))
     return total.quantize(Decimal("0.01"))
+
+
+def monthly_cost(prices: list[PricePeriod], today: date) -> Decimal | None:
+    return period_cost(prices, today, 1)
 
 
 @dataclass
@@ -95,9 +103,11 @@ def derive(
     terms = terms_of(contract)
     result = deadlines.compute_deadline(terms, today)
     monthly = monthly_cost(contract.prices, today)
+    # Missing the deadline costs one renewal period, or the next prepaid period.
+    renewal = contract.renewal_months or (terms.prepaid_months if result.prepaid else None)
     inaction = (
-        deadlines.cost_of_inaction(monthly, 1, contract.renewal_months)
-        if monthly is not None and result.last_cancellation_day is not None
+        period_cost(contract.prices, today, renewal or 1)
+        if result.last_cancellation_day is not None
         else None
     )
     facts = facts_of(contract, contract_type)

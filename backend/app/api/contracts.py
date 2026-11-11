@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbSession
+from app.domain import payments
 from app.domain.custom_fields import FieldDefinition, FieldValidationError, clean
 from app.domain.deadlines import NoticeBasis, NoticeUnit, TrafficLight
 from app.models import (
@@ -59,6 +60,7 @@ class ContractIn(BaseModel):
     cancelled_to: date | None = None
     contract_date: date | None = None
     payment_frequency_months: int | None = Field(default=None, ge=1, le=120)
+    payment_due_date: date | None = None
     payment_method: str | None = Field(default=None, max_length=50)
     mandate_reference: str | None = Field(default=None, max_length=35)
     responsible_user_id: uuid.UUID | None = None
@@ -90,6 +92,9 @@ class DeadlineOut(BaseModel):
     traffic_light: TrafficLight
     rule: str
     cancelled: bool
+    prepaid: bool = False
+    assumed_start: bool = False
+    not_cancellable: bool = False
 
 
 class DecisionOut(BaseModel):
@@ -111,6 +116,8 @@ class ContractOut(ContractIn):
     prices: list[PriceOut]
     monthly_cost: Decimal | None
     cost_of_inaction: Decimal | None
+    next_payment_due: date | None = None
+    next_payment_amount: Decimal | None = None
     deadline: DeadlineOut
     hints: list[str]
     field_sources: dict
@@ -145,6 +152,15 @@ class Context:
         self.users = {u.id: u.name for u in db.scalars(select(User).where(User.household_id == hh))}
 
 
+def _next_payment(contract: Contract, today: date) -> dict:
+    every = contract.payment_frequency_months or 1
+    due = payments.next_due(every, contract.payment_due_date, today)
+    amount = svc.period_cost(contract.prices, due, every) if due else None
+    if due is None or amount is None:
+        return {}
+    return {"next_payment_due": due, "next_payment_amount": amount}
+
+
 def contract_out(
     contract: Contract, ctx: Context, user: User, object_ids: list[uuid.UUID]
 ) -> ContractOut:
@@ -166,6 +182,7 @@ def contract_out(
         prices=sorted(contract.prices, key=lambda p: p.valid_from, reverse=True),
         monthly_cost=derived.monthly_cost,
         cost_of_inaction=derived.cost_of_inaction,
+        **_next_payment(contract, ctx.today),
         deadline=DeadlineOut(**derived.deadline.__dict__),
         hints=derived.hints,
         field_sources=contract.field_sources or {},

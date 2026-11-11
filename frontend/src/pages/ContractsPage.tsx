@@ -13,6 +13,7 @@ import {
   type Contract,
   DECISION_LABELS,
   formatDate,
+  careReason,
   formatMoney,
   type SavedView,
   STATUS_LABELS,
@@ -95,7 +96,7 @@ function matchesStatus(c: Contract, status: Status): boolean {
     case "act":
       return c.deadline.traffic_light === "red" || c.deadline.traffic_light === "yellow";
     case "care":
-      return c.status !== "ended" && (c.deadline.traffic_light === "grey" || !c.monthly_cost);
+      return careReason(c) !== null;
     case "ended":
       return c.status === "cancelled" || c.status === "ended";
     default:
@@ -134,7 +135,7 @@ function avatarTone(name: string): string {
 function DeadlineCell({ c }: { c: Contract }) {
   return (
     <span className="flex items-center gap-2">
-      <TrafficLight light={c.deadline.traffic_light} />
+      <TrafficLight light={c.deadline.traffic_light} label={c.deadline.not_cancellable ? "nicht kündbar" : undefined} />
       {c.deadline.cancelled ? (
         <span className="text-muted">gekündigt zum {formatDate(c.deadline.term_end)}</span>
       ) : c.deadline.last_cancellation_day ? (
@@ -142,6 +143,8 @@ function DeadlineCell({ c }: { c: Contract }) {
           {formatDate(c.deadline.last_cancellation_day)}
           <span className="ml-1.5 text-muted">{daysPhrase(c.deadline.days_left)}</span>
         </span>
+      ) : c.deadline.not_cancellable ? (
+        <span className="text-muted">nicht kündbar</span>
       ) : (
         <span className="text-muted">Angaben fehlen</span>
       )}
