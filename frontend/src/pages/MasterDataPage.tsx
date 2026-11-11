@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { del, post, put, type Session } from "../api";
 import { Select, TextInput, toText } from "../components/form";
@@ -7,13 +8,15 @@ import { Card, PageTitle } from "../components/Layout";
 import { Button, ErrorText } from "../components/ui";
 import { useObjects, usePersons, useProviders } from "../queries";
 import { OBJECT_KIND_LABELS } from "../types";
+import { ContractTypesPanel } from "./ContractTypesPanel";
 
-type Tab = "persons" | "providers" | "objects";
+type Tab = "persons" | "providers" | "objects" | "types";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "persons", label: "Personen" },
   { id: "providers", label: "Anbieter" },
   { id: "objects", label: "Objekte" },
+  { id: "types", label: "Vertragsarten" },
 ];
 
 interface FieldSpec {
@@ -24,7 +27,7 @@ interface FieldSpec {
   required?: boolean;
 }
 
-const FIELDS: Record<Tab, FieldSpec[]> = {
+const FIELDS: Record<Exclude<Tab, "types">, FieldSpec[]> = {
   persons: [
     { key: "name", label: "Name", required: true },
     { key: "relationship_label", label: "Beziehung" },
@@ -55,14 +58,18 @@ const FIELDS: Record<Tab, FieldSpec[]> = {
 type Item = { id: string } & Record<string, string | null>;
 
 export function MasterDataPage({ session }: { session: Session }) {
-  const [tab, setTab] = useState<Tab>("persons");
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS.some((t) => t.id === params.get("reiter")) ? params.get("reiter") : "persons") as Tab;
+  const setTab = (id: Tab) => setParams(id === "persons" ? {} : { reiter: id }, { replace: true });
   const queries = { persons: usePersons(), providers: useProviders(), objects: useObjects() };
-  const items = (queries[tab].data ?? []) as unknown as Item[];
+  const items = (tab === "types" ? [] : (queries[tab].data ?? [])) as unknown as Item[];
   const canWrite = session.user.role !== "restricted";
 
   return (
     <>
-      <PageTitle description="Wer Verträge hat, mit wem sie bestehen und worauf sie sich beziehen.">Personen & Anbieter</PageTitle>
+      <PageTitle description="Wer Verträge hat, mit wem sie bestehen, worauf sie sich beziehen und welche Vertragsarten es gibt.">
+        Stammdaten
+      </PageTitle>
       <div className="mb-4 flex gap-2">
         {TABS.map((t) => (
           <button
@@ -78,14 +85,18 @@ export function MasterDataPage({ session }: { session: Session }) {
           </button>
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-        <ItemList
-          key={tab}
-          tab={tab}
-          items={items}
-          isAdmin={session.user.role === "admin"}
-          canWrite={canWrite}
-        />
+      <div className={`grid gap-4 ${tab === "types" ? "lg:grid-cols-[20rem_minmax(0,1fr)]" : "lg:grid-cols-[1fr_22rem]"}`}>
+        {tab === "types" ? (
+          <ContractTypesPanel isAdmin={session.user.role === "admin"} />
+        ) : (
+          <ItemList
+            key={tab}
+            tab={tab}
+            items={items}
+            isAdmin={session.user.role === "admin"}
+            canWrite={canWrite}
+          />
+        )}
       </div>
     </>
   );
@@ -97,7 +108,7 @@ function ItemList({
   isAdmin,
   canWrite,
 }: {
-  tab: Tab;
+  tab: Exclude<Tab, "types">;
   items: Item[];
   isAdmin: boolean;
   canWrite: boolean;
@@ -163,7 +174,7 @@ function ItemList({
   );
 }
 
-function ItemForm({ tab, item, onDone }: { tab: Tab; item: Item | null; onDone: () => void }) {
+function ItemForm({ tab, item, onDone }: { tab: Exclude<Tab, "types">; item: Item | null; onDone: () => void }) {
   const client = useQueryClient();
   const fields = FIELDS[tab];
   const initial = Object.fromEntries(fields.map((f) => [f.key, item?.[f.key] ?? null]));

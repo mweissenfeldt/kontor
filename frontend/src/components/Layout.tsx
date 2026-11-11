@@ -30,7 +30,7 @@ const NAV: NavItem[] = [
   { to: "/vertraege", label: "Verträge", icon: FileStack },
   { to: "/termine", label: "Termine", icon: CalendarDays },
   { to: "/kosten", label: "Kosten", icon: Wallet },
-  { to: "/stammdaten", label: "Personen & Anbieter", icon: Users },
+  { to: "/stammdaten", label: "Stammdaten", icon: Users },
   { to: "/wallos", label: "Wallos-Import", icon: RefreshCw },
 ];
 

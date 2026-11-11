@@ -20,6 +20,7 @@ import {
   formatMoney,
   STATUS_LABELS,
 } from "../types";
+import { NewContractTypeInline } from "./ContractTypesPanel";
 
 const NOTICE_UNITS = [
   { value: "days", label: "Tage" },
@@ -187,20 +188,26 @@ export function ContractFormPage({ session }: { session: Session }) {
                 onChange={(v) => set("title", v)}
                 error={fieldErrors.title}
               />
-              <Select
-                label="Vertragsart"
-                value={form.contract_type_id}
-                onChange={chooseType}
-                empty="– auswählen –"
-                options={options(types.data, (t) => t.name)}
-              />
+              <div>
+                <Select
+                  label="Vertragsart"
+                  value={form.contract_type_id}
+                  onChange={chooseType}
+                  empty="– auswählen –"
+                  options={options(types.data, (t) => t.name)}
+                />
+                <NewContractTypeInline
+                  isAdmin={session.user.role === "admin"}
+                  onCreated={(t) => set("contract_type_id", t.id)}
+                />
+              </div>
               <Select
                 label="Anbieter"
                 value={form.provider_id}
                 onChange={(v) => set("provider_id", v)}
                 empty="– auswählen –"
                 options={options(providers.data, (p) => p.name)}
-                hint="Neue Anbieter unter „Personen & Anbieter“ anlegen"
+                hint="Neue Anbieter unter „Stammdaten“ anlegen"
               />
               <Select
                 label="Vertragsnehmer"

@@ -3,12 +3,13 @@ import { FileText, Inbox, Link2, Loader2, RotateCw, ScanSearch, Search, Tag, Tra
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import { api, del, post, upload } from "../api";
+import { api, del, post, type Session, upload } from "../api";
 import { Select, TextInput } from "../components/form";
 import { Card, PageTitle } from "../components/Layout";
 import { Button, EmptyState, ErrorText } from "../components/ui";
 import { useContractTypes, useIntegrationStatus, usePersons } from "../queries";
 import type { Extraction, ExtractionField, IntakeDocument, IntakeOverview } from "../types";
+import { NewContractTypeInline } from "./ContractTypesPanel";
 import { Group, modelName, preselected, Row, SourceText, useLatestExtraction } from "./ExtractionReview";
 
 export const useIntake = (enabled = true) =>
@@ -27,7 +28,7 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 /** New contracts from documents: intake on the left, review on the right. */
-export function IntakePage() {
+export function IntakePage({ session }: { session: Session }) {
   const intake = useIntake();
   const status = useIntegrationStatus();
   const client = useQueryClient();
@@ -136,7 +137,7 @@ export function IntakePage() {
 
         <div className={selected ? "order-first xl:order-none" : ""}>
           {selected ? (
-            <IntakeReview key={selected.id} doc={selected} canUseCloud={status.data?.models.some((m) => m.startsWith("claude:")) ?? false} onRemoved={() => { select(null); refresh(); }} />
+            <IntakeReview key={selected.id} isAdmin={session.user.role === "admin"} doc={selected} canUseCloud={status.data?.models.some((m) => m.startsWith("claude:")) ?? false} onRemoved={() => { select(null); refresh(); }} />
           ) : (
             <EmptyState icon={ScanSearch} title="Dokument wählen">
               Wähle links ein Dokument aus dem Eingang. Kontor liest es und schlägt die Angaben für den neuen Vertrag vor.
@@ -253,7 +254,17 @@ function PaperlessPick({ onPick, busy }: { onPick: (id: number) => void; busy: b
   );
 }
 
-function IntakeReview({ doc, canUseCloud, onRemoved }: { doc: IntakeDocument; canUseCloud: boolean; onRemoved: () => void }) {
+function IntakeReview({
+  doc,
+  canUseCloud,
+  onRemoved,
+  isAdmin,
+}: {
+  doc: IntakeDocument;
+  canUseCloud: boolean;
+  onRemoved: () => void;
+  isAdmin: boolean;
+}) {
   const client = useQueryClient();
   const latest = useLatestExtraction(doc.id);
   const extraction = latest.data;
@@ -352,7 +363,7 @@ function IntakeReview({ doc, canUseCloud, onRemoved }: { doc: IntakeDocument; ca
           )}
 
           {extraction?.status === "done" && (
-            <CreateForm doc={doc} extraction={extraction} onReread={(typeId) => start.mutate(typeId)} rereading={start.isPending} />
+            <CreateForm isAdmin={isAdmin} doc={doc} extraction={extraction} onReread={(typeId) => start.mutate(typeId)} rereading={start.isPending} />
           )}
         </div>
       </div>
@@ -365,7 +376,9 @@ function CreateForm({
   extraction,
   onReread,
   rereading,
+  isAdmin,
 }: {
+  isAdmin: boolean;
   doc: IntakeDocument;
   extraction: Extraction;
   onReread: (contractTypeId: string) => void;
@@ -434,8 +447,9 @@ function CreateForm({
             options={(types.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
           />
           <p className="mt-1 text-xs text-muted">
-            {suggestedType ? `Vorschlag des Modells: ${suggestedType.name}` : "Das Modell hat keine Vertragsart erkannt."}
+            {suggestedType ? `Vorschlag des Modells: ${suggestedType.name}` : "Das Modell hat keine passende Vertragsart erkannt."}
           </p>
+          <NewContractTypeInline isAdmin={isAdmin} onCreated={(t) => setTypeId(t.id)} />
           {typeChanged && (
             <button onClick={() => onReread(effectiveType!)} disabled={rereading} className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-accent-ink hover:underline">
               <ScanSearch className="h-3.5 w-3.5" /> Zusatzfelder für diese Art lesen

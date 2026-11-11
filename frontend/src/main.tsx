@@ -37,7 +37,7 @@ function App() {
           element={<ContractsPage canCreate={session.user.role !== "restricted"} />}
         />
         <Route path="/vertraege/neu" element={<ContractFormPage session={session} />} />
-        <Route path="/vertraege/aus-dokument" element={<IntakePage />} />
+        <Route path="/vertraege/aus-dokument" element={<IntakePage session={session} />} />
         <Route path="/vertraege/:id" element={<ContractFormPage session={session} />} />
         <Route path="/termine" element={<DeadlinesPage />} />
         <Route path="/kosten" element={<CostsPage />} />
