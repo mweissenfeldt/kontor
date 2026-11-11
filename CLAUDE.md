@@ -50,6 +50,9 @@ cd frontend && npm run build                       # Typecheck + Build
   `contract_type.field_definitions`.
 - Nach jeder Modelländerung: Migration erzeugen, `alembic check` muss sauber sein, und
   Tabellen-/Feldbeschreibung in `app/docs_export.py` ergänzen (Test erzwingt das).
+- Nutzerhilfe: Neue oder geänderte Seiten/Funktionen im selben Commit in
+  `frontend/src/help/content.ts` beschreiben (Thema, `topicFor`); Du-Form, für
+  Haushaltsmitglieder ohne Technikwissen.
 
 ## Anmeldung
 
