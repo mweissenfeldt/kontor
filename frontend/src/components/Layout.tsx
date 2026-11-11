@@ -4,6 +4,7 @@ import {
   Ellipsis,
   FileStack,
   House,
+  LifeBuoy,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -16,6 +17,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { post, type Session } from "../api";
+import { HelpButton, HelpProvider } from "../help/HelpPanel";
 import { useSetSession } from "../session";
 
 interface NavItem {
@@ -32,6 +34,7 @@ const NAV: NavItem[] = [
   { to: "/kosten", label: "Kosten", icon: Wallet },
   { to: "/stammdaten", label: "Stammdaten", icon: Users },
   { to: "/wallos", label: "Wallos-Import", icon: RefreshCw },
+  { to: "/hilfe", label: "Hilfe", icon: LifeBuoy },
 ];
 
 // Phone: the first four entries sit in the bottom bar, the rest behind "Mehr".
@@ -177,7 +180,9 @@ export function Layout({ session, children }: { session: Session; children: Reac
       </header>
 
       <main className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-10 md:pt-10 md:pb-12">
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-6xl">
+          <HelpProvider>{children}</HelpProvider>
+        </div>
       </main>
 
       {/* Bottom navigation (phone) */}
@@ -250,8 +255,9 @@ export function PageTitle({
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight md:text-[32px]">
-          {children}
+        <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[28px] leading-tight font-semibold tracking-tight md:text-[32px]">
+          <span>{children}</span>
+          <HelpButton />
         </h1>
         {description && <p className="mt-1.5 max-w-2xl text-[15px] text-muted">{description}</p>}
       </div>

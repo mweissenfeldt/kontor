@@ -11,6 +11,7 @@ import { ContractsPage } from "./pages/ContractsPage";
 import { CostsPage } from "./pages/CostsPage";
 import { DeadlinesPage } from "./pages/DeadlinesPage";
 import { EnrollPage } from "./pages/EnrollPage";
+import { HelpPage } from "./pages/HelpPage";
 import { IntakePage } from "./pages/IntakePage";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -43,6 +44,7 @@ function App() {
         <Route path="/kosten" element={<CostsPage />} />
         <Route path="/stammdaten" element={<MasterDataPage session={session} />} />
         <Route path="/wallos" element={<WallosPage />} />
+        <Route path="/hilfe" element={<HelpPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

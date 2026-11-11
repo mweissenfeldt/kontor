@@ -1,0 +1,364 @@
+/**
+ * User help (Einführung and page help). One place for all texts, so they are
+ * updated together with the features. Written for household members, not for
+ * developers: what you see, what you can do, what happens then.
+ */
+
+export interface HelpSection {
+  heading: string;
+  points: string[];
+}
+
+export interface HelpTopic {
+  key: string;
+  title: string;
+  /** Page the topic belongs to; used for "Seite öffnen". */
+  route?: string;
+  summary: string;
+  sections: HelpSection[];
+}
+
+export const FIRST_STEPS: { title: string; text: string; route?: string }[] = [
+  {
+    title: "Übersicht ansehen",
+    text: "Die Startseite zeigt, was in den nächsten Wochen ansteht: welche Verträge du bald kündigen oder entscheiden solltest und wo noch Angaben fehlen.",
+    route: "/",
+  },
+  {
+    title: "Einen Vertrag öffnen",
+    text: "Unter „Verträge“ findest du alle Verträge des Haushalts. Ein Klick öffnet den Vertrag mit Kosten, Kündigungstag und den Dokumenten dazu.",
+    route: "/vertraege",
+  },
+  {
+    title: "Einen neuen Vertrag aus einem PDF anlegen",
+    text: "„Verträge → Aus Dokument anlegen“: PDF hochladen, Kontor liest die Angaben, du prüfst und legst den Vertrag an. Das ist der schnellste Weg.",
+    route: "/vertraege/aus-dokument",
+  },
+  {
+    title: "Eine Entscheidung festhalten",
+    text: "Am Vertrag oben: „Behalten“, „Kündigen“ oder „Später entscheiden“. So weiß der ganze Haushalt, was beschlossen ist, und Kontor erinnert zur Wiedervorlage.",
+  },
+  {
+    title: "Termine abhaken",
+    text: "Unter „Termine“ stehen Kündigungstage und eigene Termine nach Monat. Erledigtes hakst du ab; die Erinnerung verschwindet dann auch in Super Productivity.",
+    route: "/termine",
+  },
+];
+
+export const GLOSSARY: { term: string; text: string }[] = [
+  {
+    term: "Kündigungstag",
+    text: "Der letzte Tag, an dem die Kündigung beim Anbieter angekommen sein muss, damit sich der Vertrag nicht verlängert. Kontor berechnet ihn aus Beginn, Laufzeit und Kündigungsfrist.",
+  },
+  {
+    term: "Ampel",
+    text: "Rot: Kündigungstag in weniger als 30 Tagen. Gelb: in weniger als 90 Tagen. Grün: später. Grau: Kontor fehlen Angaben, um den Tag zu berechnen.",
+  },
+  {
+    term: "Vertragsart",
+    text: "Zum Beispiel Hausrat, Strom oder Leasing. Sie bringt Vorschläge für Laufzeit und Frist mit und legt fest, welche Zusatzfelder ein Vertrag hat (etwa Versicherungssumme).",
+  },
+  {
+    term: "Bereich",
+    text: "Fasst Vertragsarten für die Auswertung zusammen, zum Beispiel Absicherung, Energie oder Business. Danach sind die Balken auf „Kosten“ und „Übersicht“ gruppiert.",
+  },
+  {
+    term: "Vertragsnehmer",
+    text: "Die Person, auf die der Vertrag läuft. Danach filtern und gruppieren die Listen.",
+  },
+  {
+    term: "Pflege",
+    text: "Verträge, bei denen Angaben fehlen, meist Beginn oder Kündigungsfrist. Ohne sie kann Kontor keinen Kündigungstag berechnen.",
+  },
+  {
+    term: "Fundstelle",
+    text: "Die Stelle im Dokument, aus der ein vorgeschlagener Wert stammt. „im Text zeigen“ markiert sie im erkannten Text.",
+  },
+  {
+    term: "Paperless",
+    text: "Das Archiv für alle Dokumente (Paperless-ngx). Kontor legt PDFs dort ab und zeigt sie am Vertrag an; die Datei selbst liegt nur in Paperless.",
+  },
+];
+
+export const TOPICS: HelpTopic[] = [
+  {
+    key: "overview",
+    title: "Übersicht",
+    route: "/",
+    summary: "Die Startseite: was jetzt wichtig ist, auf einen Blick.",
+    sections: [
+      {
+        heading: "Was du siehst",
+        points: [
+          "Oben die laufenden Verträge und die Kosten pro Monat und Jahr. Ein Klick darauf öffnet die Vertragsliste.",
+          "Der Zeitstrahl zeigt die Kündigungstage der nächsten zwölf Monate als Punkte, eingefärbt nach Ampel.",
+          "„Fristen“: Verträge, die in den nächsten 90 Tagen gekündigt werden müssten, wenn du sie nicht behalten willst.",
+          "„Pflege“: Verträge mit fehlenden Angaben und neue Vertragsdokumente, die noch auf einen Vertrag warten.",
+          "„Kosten nach Bereich“: wofür das Geld geht. „Neu seit deinem letzten Blick“: was andere im Haushalt seitdem geändert haben.",
+        ],
+      },
+      {
+        heading: "Was du tun kannst",
+        points: [
+          "Auf einen Vertrag in „Fristen“ klicken und oben eine Entscheidung festhalten.",
+          "Einen Balken in „Kosten nach Bereich“ anklicken: Die Vertragsliste zeigt genau diese Verträge.",
+          "Einen Eintrag in „Pflege“ öffnen und die fehlenden Angaben ergänzen, am einfachsten mit dem Vertragsdokument („Mit Vertrag abgleichen“).",
+        ],
+      },
+    ],
+  },
+  {
+    key: "contracts",
+    title: "Verträge",
+    route: "/vertraege",
+    summary: "Alle Verträge des Haushalts mit Kosten und Kündigungstag.",
+    sections: [
+      {
+        heading: "Finden",
+        points: [
+          "Oben wählst du „Laufend“, „Fristen bald“, „Angaben fehlen“ oder „Gekündigt & beendet“. Daneben die Suche nach Titel, Anbieter oder Nummer.",
+          "Filter nach Person, Vertragsart und Bereich. „Filter zurücksetzen“ zeigt wieder alles.",
+          "„Gruppierung“ fasst nach Vertragsnehmer, Art, Bereich oder Anbieter zusammen, mit Zwischensummen.",
+          "„Spalten“ blendet Spalten ein oder aus. Mit „Speichern“ merkst du dir eine Ansicht unter einem Namen.",
+        ],
+      },
+      {
+        heading: "Anlegen",
+        points: [
+          "„Aus Dokument anlegen“: PDF hochladen oder aus Paperless wählen, Kontor schlägt die Angaben vor. Empfohlen.",
+          "„Neuer Vertrag“: alles von Hand eintragen. Pflicht ist nur die Bezeichnung.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "contract",
+    title: "Ein Vertrag",
+    summary: "Alles zu einem Vertrag: Kosten, Kündigungstag, Entscheidung, Dokumente.",
+    sections: [
+      {
+        heading: "Oben",
+        points: [
+          "Kosten pro Monat, der Kündigungstag mit Ampel und der nächste sinnvolle Schritt.",
+          "Entscheidung: „Behalten“, „Kündigen“ oder „Später entscheiden“, mit Notiz und optional einer Wiedervorlage. Zur Wiedervorlage erinnert Kontor wie an einen Kündigungstag.",
+        ],
+      },
+      {
+        heading: "Die Reiter",
+        points: [
+          "Angaben: Stammdaten, Laufzeit und Frist, Zahlung, Zusatzfelder der Vertragsart. „Privat“ zeigt den Vertrag nur Verwaltern und beteiligten Personen.",
+          "Preise: der Preisverlauf. Eine Erhöhung trägst du als neuen Preis mit Datum ein; der alte bleibt sichtbar.",
+          "Termine: Kündigungstag und eigene Termine wie TÜV, Wartung oder Ende einer Preisgarantie.",
+          "Verlauf: wer wann was geändert hat.",
+          "Dokumente: PDFs hochladen oder aus Paperless verknüpfen. „Mit Vertrag abgleichen“ liest das Dokument und zeigt, wo es von den Angaben in Kontor abweicht.",
+        ],
+      },
+      {
+        heading: "Mit Vertrag abgleichen",
+        points: [
+          "Kontor liest das Dokument mit einem Sprachmodell auf dem eigenen Server; das dauert ein bis drei Minuten.",
+          "„Weicht ab“: Kontor und Dokument nennen verschiedene Werte. Prüfe, welcher aktuell ist; ein alter Vertrag kann überholt sein. Nichts davon ist vorausgewählt.",
+          "„Neu aus dem Dokument“: In Kontor noch leer. Sichere Werte sind vorausgewählt.",
+          "„unsicher“ mit Hinweis heißt: genau hinsehen. „im Text zeigen“ springt zur Stelle im Dokument.",
+          "Übernommen wird nur, was angehakt ist. Jede Übernahme steht im Verlauf.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "contract-new",
+    title: "Neuer Vertrag (von Hand)",
+    route: "/vertraege/neu",
+    summary: "Einen Vertrag ohne Dokument erfassen.",
+    sections: [
+      {
+        heading: "So geht's",
+        points: [
+          "Bezeichnung eintragen, Vertragsart wählen: Sie schlägt Laufzeit und Kündigungsfrist vor. Fehlt die passende Art, legst du sie mit „+ Neue Vertragsart“ direkt an.",
+          "Für einen Kündigungstag braucht Kontor Beginn, Mindestlaufzeit, Verlängerung und Kündigungsfrist. Die Werte stehen im Vertrag oder in den Bedingungen.",
+          "Den Preis trägst du nach dem Speichern im Reiter „Preise“ ein.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "intake",
+    title: "Vertrag aus Dokument anlegen",
+    route: "/vertraege/aus-dokument",
+    summary: "PDF hochladen, Kontor liest die Angaben, du prüfst und legst an.",
+    sections: [
+      {
+        heading: "Dokument in den Eingang",
+        points: [
+          "„Hochladen“: PDF oder Foto. Es wird mit dem Tag „Vertrag“ in Paperless abgelegt.",
+          "„Aus Paperless wählen“: Suche nach Dokumenten, die schon im Archiv liegen.",
+          "Dokumente, die in Paperless den Tag „vertrag-neu“ haben, erscheinen unter „In Paperless markiert“. „In den Eingang“ holt sie herüber.",
+        ],
+      },
+      {
+        heading: "Lesen und prüfen",
+        points: [
+          "Dokument links im Eingang wählen. Kontor bestimmt die Vertragsart und liest die Angaben; auf dem eigenen Server dauert das zwei bis vier Minuten.",
+          "Titel, Vertragsart und Vertragsnehmer sind vorbelegt; alles lässt sich ändern. Wählst du eine andere Art, liest „Zusatzfelder für diese Art lesen“ deren Felder nach.",
+          "Sichere, belegte Werte sind angehakt. „unsicher“ mit Hinweis heißt: genau hinsehen, „im Text zeigen“ zeigt die Stelle.",
+          "„Vertrag anlegen“ öffnet danach den neuen Vertrag. Was fehlt, ergänzt du dort.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "deadlines",
+    title: "Termine",
+    route: "/termine",
+    summary: "Kündigungstage und eigene Termine nach Monat.",
+    sections: [
+      {
+        heading: "So funktioniert es",
+        points: [
+          "Kündigungstage berechnet Kontor selbst und hält sie aktuell, wenn sich ein Vertrag ändert.",
+          "Eigene Termine (TÜV, Wartung, Wiedervorlage) legst du am Vertrag im Reiter „Termine“ an.",
+          "Erledigtes hakst du ab. Oben wechselst du zwischen „Offen“ und „Erledigt“; ein erledigter Termin lässt sich wieder öffnen.",
+        ],
+      },
+      {
+        heading: "Erinnerungen",
+        points: [
+          "Jeder offene Termin erscheint als Aufgabe in Super Productivity (Liste „Kontor“): 30 Tage vorher, 7 Tage vorher und am Tag selbst.",
+          "Hakst du die Aufgabe dort ab, ist der Termin auch in Kontor erledigt, und umgekehrt.",
+          "Jeden Morgen um 7 Uhr verschickt Kontor eine Mail mit allem, was ansteht (derzeit an Marco).",
+        ],
+      },
+    ],
+  },
+  {
+    key: "costs",
+    title: "Kosten",
+    route: "/kosten",
+    summary: "Wofür das Geld des Haushalts geht.",
+    sections: [
+      {
+        heading: "Was du siehst",
+        points: [
+          "Alle laufenden Verträge, umgerechnet auf einen Monat; dazu das Jahr. Verträge ohne Preis zählen nicht mit und werden extra genannt.",
+          "Nach Bereich, nach Vertragsnehmer, nach Zahlungsweg und die zehn größten Posten.",
+          "Ein Klick auf einen Balken öffnet die Vertragsliste mit genau diesen Verträgen; bei den größten Posten den Vertrag selbst.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "masterdata",
+    title: "Stammdaten: Personen, Anbieter, Objekte",
+    route: "/stammdaten",
+    summary: "Wer Verträge hat, mit wem sie bestehen und worauf sie sich beziehen.",
+    sections: [
+      {
+        heading: "Die Reiter",
+        points: [
+          "Personen: alle im Haushalt, auch Kinder. Eine Person kann mit einem Benutzerkonto verknüpft sein; dann sieht sie ihre eigenen Verträge.",
+          "Anbieter: Vertragspartner mit Kontakt, Kündigungsadresse und Kundenportal.",
+          "Objekte: Haus, Auto, Zähler oder Gerät, auf das sich Verträge beziehen (etwa die Kfz-Versicherung zum Auto).",
+          "„bearbeiten“ öffnet das Formular rechts; „löschen“ dürfen nur Verwalter.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "types",
+    title: "Stammdaten: Vertragsarten",
+    route: "/stammdaten?reiter=types",
+    summary: "Welche Arten von Verträgen es gibt und welche Felder sie haben.",
+    sections: [
+      {
+        heading: "Was eine Vertragsart festlegt",
+        points: [
+          "Den Bereich für die Auswertung.",
+          "Standardfristen: Vorschläge für Mindestlaufzeit, Verlängerung und Kündigungsfrist, wenn ein neuer Vertrag dieser Art angelegt wird.",
+          "Zusatzfelder: was nur diese Art hat, zum Beispiel Versicherungssumme oder Freikilometer. Kontor sucht diese Felder auch beim Lesen von Dokumenten.",
+        ],
+      },
+      {
+        heading: "Ändern (nur Verwalter)",
+        points: [
+          "„Neue Vertragsart“ unter der Liste oder direkt am Vertrag über „+ Neue Vertragsart“.",
+          "Zusatzfelder lassen sich umbenennen und neu sortieren. Felder, die in Verträgen schon Werte haben, lassen sich nicht entfernen oder im Typ ändern.",
+          "Löschen geht nur, solange kein Vertrag die Art nutzt.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "areas",
+    title: "Stammdaten: Bereiche",
+    route: "/stammdaten?reiter=areas",
+    summary: "Die Gruppen für Kosten, Übersicht und Filter.",
+    sections: [
+      {
+        heading: "So funktioniert es",
+        points: [
+          "Jede Vertragsart gehört zu einem Bereich. Danach sind die Balken auf „Kosten“ und „Übersicht“ gruppiert.",
+          "Umbenennen wirkt sofort überall. Die Pfeile ändern die Reihenfolge in den Auswahllisten.",
+          "Einen neuen Bereich legst du rechts an und ordnest ihn danach einer Vertragsart zu.",
+          "Löschen geht nur, solange keine Vertragsart den Bereich nutzt. Ändern dürfen nur Verwalter.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "wallos",
+    title: "Wallos-Import",
+    route: "/wallos",
+    summary: "Abos aus Wallos nach Kontor übernehmen.",
+    sections: [
+      {
+        heading: "So geht's",
+        points: [
+          "In Wallos die Abos exportieren und die Datei hier hochladen.",
+          "Kontor zeigt je Abo, ob es schon einen passenden Vertrag gibt, und schlägt Vertragsart, Anbieter und Person vor.",
+          "Neue Verträge anlegen oder bestehende um leere Felder ergänzen; danach Beginn und Fristen am besten aus dem Vertragsdokument ergänzen.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "account",
+    title: "Anmelden und Sicherheit",
+    summary: "Passwort, Passkey und Authenticator-App.",
+    sections: [
+      {
+        heading: "Anmelden",
+        points: [
+          "Erst E-Mail und Passwort, dann der zweite Schritt: Passkey (Face ID, Touch ID, Windows Hello) oder ein Code aus der Authenticator-App.",
+          "Eine Anmeldung gilt 30 Tage auf diesem Gerät.",
+          "Nach fünf falschen Passwörtern in 15 Minuten ist die Anmeldung kurz gesperrt.",
+          "Bei der Einrichtung zeigt Kontor einmalig Wiederherstellungscodes. Gut aufbewahren, zum Beispiel in 1Password: Sie helfen, wenn Handy oder Passkey fehlen.",
+        ],
+      },
+      {
+        heading: "Wer was darf",
+        points: [
+          "Verwalter: alles, auch Löschen, Vertragsarten und Bereiche ändern, Benutzer anlegen.",
+          "Mitglied: sieht alle Verträge außer privaten anderer; bearbeitet Verträge, an denen die eigene Person beteiligt ist oder für die es zuständig ist; legt Verträge an und pflegt Stammdaten.",
+          "Eingeschränkt: sieht nur die eigenen Verträge und kann nichts ändern.",
+        ],
+      },
+    ],
+  },
+];
+
+/** Topic for the current page; Stammdaten tabs have their own topics. */
+export function topicFor(pathname: string, search: string): HelpTopic | undefined {
+  const tab = new URLSearchParams(search).get("reiter");
+  let key = "overview";
+  if (pathname === "/vertraege/aus-dokument") key = "intake";
+  else if (pathname === "/vertraege/neu") key = "contract-new";
+  else if (pathname.startsWith("/vertraege/")) key = "contract";
+  else if (pathname.startsWith("/vertraege")) key = "contracts";
+  else if (pathname.startsWith("/termine")) key = "deadlines";
+  else if (pathname.startsWith("/kosten")) key = "costs";
+  else if (pathname.startsWith("/stammdaten"))
+    key = tab === "types" ? "types" : tab === "areas" ? "areas" : "masterdata";
+  else if (pathname.startsWith("/wallos")) key = "wallos";
+  else if (pathname.startsWith("/hilfe")) return undefined;
+  return TOPICS.find((t) => t.key === key);
+}

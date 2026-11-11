@@ -9,6 +9,7 @@ import { EmptyState } from "../components/ui";
 import { useActivity, useAreaLabel, useContracts, useIntegrationStatus } from "../queries";
 import { type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
 import { IntakeHint } from "./IntakePage";
+import { WelcomeCard } from "../help/WelcomeCard";
 
 const DAY = 86_400_000;
 const HORIZON_DAYS = 365;
@@ -47,6 +48,7 @@ export function OverviewPage({ session }: { session: Session }) {
         <PageTitle description="Hier siehst du, welche Verträge bald eine Entscheidung brauchen und was sie kosten.">
           {greeting()}, {firstName}
         </PageTitle>
+        <WelcomeCard userId={session.user.id} firstName={firstName} />
         <EmptyState icon={FilePlus2} title="Noch keine Verträge erfasst">
           Am schnellsten geht es mit dem{" "}
           <Link to="/wallos" className="text-accent-ink underline underline-offset-4">
@@ -72,6 +74,7 @@ export function OverviewPage({ session }: { session: Session }) {
       <PageTitle description={summary}>
         {greeting()}, {firstName}
       </PageTitle>
+      <WelcomeCard userId={session.user.id} firstName={firstName} />
 
       <section className="mb-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[var(--radius-panel)] border border-line bg-surface">
         <Figure label="Laufende Verträge" value={String(running.length)} />
