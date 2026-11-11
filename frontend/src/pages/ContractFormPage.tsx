@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, Info } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Info, PiggyBank } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { ApiError, del, post, put, type Session } from "../api";
@@ -523,6 +523,7 @@ function Summary({ contract }: { contract: Contract }) {
           <p className="mt-1 text-[15px]">{next}</p>
         </div>
       </section>
+      {contract.optimizations.length > 0 && <OptimizationHints contract={contract} />}
       {contract.hints.map((h) => (
         <p
           key={h}
@@ -533,5 +534,69 @@ function Summary({ contract }: { contract: Contract }) {
         </p>
       ))}
     </div>
+  );
+}
+
+function OptimizationHints({ contract }: { contract: Contract }) {
+  const client = useQueryClient();
+  const refresh = () => {
+    client.invalidateQueries({ queryKey: ["contracts"] });
+    client.invalidateQueries({ queryKey: ["optimizations"] });
+  };
+  const dismiss = useMutation({
+    mutationFn: (kind: string) => post(`/contracts/${contract.id}/hints/${kind}/dismiss`, {}),
+    onSuccess: refresh,
+  });
+  const keep = useMutation({
+    mutationFn: () =>
+      post(`/contracts/${contract.id}/decisions`, {
+        decision: "keep",
+        decided_on: new Date().toISOString().slice(0, 10),
+        note: "Nutzung bestätigt",
+      }),
+    onSuccess: () => {
+      refresh();
+      client.invalidateQueries({ queryKey: ["decisions", contract.id] });
+    },
+  });
+  return (
+    <>
+      {contract.optimizations.map((o) => (
+        <div key={o.kind} className="flex items-start gap-2 rounded-[var(--radius-control)] bg-accent-soft px-4 py-3 text-sm text-accent-ink">
+          <PiggyBank className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+          <div className="min-w-0 flex-1">
+            <p>
+              <span className="font-medium">{o.message}</span> {o.detail}
+              {o.saving && <span className="font-medium"> Möglich: etwa {formatMoney(o.saving)} im Jahr.</span>}
+            </p>
+            {o.related.length > 0 && (
+              <p className="mt-1">
+                {o.related.map((r, i) => (
+                  <span key={r.id}>
+                    {i > 0 && ", "}
+                    <Link to={`/vertraege/${r.id}`} className="underline underline-offset-2">
+                      {r.title}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+            {contract.can_edit && (
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                {o.kind === "usage_review" && (
+                  <button onClick={() => keep.mutate()} disabled={keep.isPending} className="font-medium underline underline-offset-2">
+                    Ja, behalten
+                  </button>
+                )}
+                <button onClick={() => dismiss.mutate(o.kind)} disabled={dismiss.isPending} className="underline underline-offset-2">
+                  Ausblenden
+                </button>
+              </p>
+            )}
+          </div>
+        </div>
+      ))}
+      <ErrorText error={dismiss.error ?? keep.error} />
+    </>
   );
 }

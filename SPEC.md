@@ -37,7 +37,7 @@ Der MVP deckt Erfassen, Fristen, Erinnerungen und Kostenübersicht ab; Verbräuc
 | Verbrauch | Zählerstände Strom, Gas, Wasser; Jahresverbrauch und Vergleich zum Vorjahr über Anbieterwechsel hinweg | Stufe 2 |
 | Verbrauch | Hochrechnung Nachzahlung oder Guthaben aus Zählerstand, Tarif und Abschlag | Stufe 2 |
 | Kündigung | Kündigungsschreiben als PDF aus Vorlage, Status "gekündigt, Bestätigung offen" | Stufe 2 |
-| Optimierung | Hinweise: Preis über Vergleichswert, Doppelversicherung, ungenutzte Verträge, rechtlich auffällige Laufzeit | Stufe 3 |
+| Optimierung | Hinweise: Preis über Vergleichswert, Doppelversicherung, ungenutzte Verträge, rechtlich auffällige Laufzeit (umgesetzt 11.11.2026 als Prüfregeln „Doppelversicherung“, „Nutzung nachfragen“, „Preiserhöhung“, „Preis über Vergleichswert“ mit Vergleichswerten je Vertragsart, Karte „Sparpotenzial“ mit Ersparnis pro Jahr, Ausblenden je Vertrag) | Stufe 3 |
 | Steuer | Markierung steuerrelevanter Verträge, Jahresexport für die Steuererklärung (umgesetzt 11.11.2026: Kategorie und Anteil am Vertrag, Seite „Steuern“ je Jahr nach Anlage und Person, Beträge laut Konto oder berechnet, CSV und Druck) | Stufe 3 |
 | Kontoabgleich | Bankumsätze per CSV-Import einlesen und Verträgen zuordnen (FinTS verworfen, 11.11.2026) | Stufe 4 |
 | Kündigungsversand | Versand per Mail oder Brief-API nach Freigabe | Stufe 4 |

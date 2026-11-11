@@ -1,6 +1,7 @@
 """Contract types and check rules."""
 
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -9,11 +10,13 @@ from sqlalchemy import func, select
 from app.api.contracts import Context
 from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.domain import checks
+from app.domain import optimization as opt
 from app.domain.contract_types import TermsError, check_default_terms, field_changes
 from app.domain.custom_fields import FieldDefinition
 from app.models import CheckRuleRecord, Contract, ContractArea, ContractType, User
 from app.models.contracts import ContractStatus
 from app.services import contracts as contract_svc
+from app.services import optimization as opt_svc
 from app.services.access import can_view
 from app.services.defaults import DEFAULT_RULES
 
@@ -28,6 +31,10 @@ class ContractTypeIn(BaseModel):
     area: str = Field(min_length=1, max_length=32)
     field_definitions: list[dict] = Field(default_factory=list)
     default_terms: dict = Field(default_factory=dict)
+    benchmark_monthly: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    benchmark_unit_price: Decimal | None = Field(
+        default=None, ge=0, max_digits=10, decimal_places=4
+    )
 
     @field_validator("field_definitions")
     @classmethod
@@ -205,6 +212,14 @@ def _rules_out(db: DbSession, user: User, rules: list[CheckRuleRecord]) -> list[
         if can_view(user, c, ctx.person_ids)
     ]
     facts = [(c, contract_svc.facts_of(c, ctx.types.get(c.contract_type_id))) for c in contracts]
+    by_kind: dict[str, set[str]] = {}
+    if any(r.kind in opt.KINDS for r in rules):
+        # Optimization kinds span several contracts; matches ignore the switch and
+        # dismissed hints, like the other rules.
+        for f in opt_svc.findings(
+            db, user, ctx.person_ids, ctx.today, all_on=True, respect_dismissed=False
+        ):
+            by_kind.setdefault(f.kind, set()).add(f.contract_id)
     out = []
     for rule in rules:
         domain_rule = contract_svc.rule_of(rule)
@@ -221,7 +236,11 @@ def _rules_out(db: DbSession, user: User, rules: list[CheckRuleRecord]) -> list[
                 matches=[
                     MatchedContract(id=c.id, title=c.title)
                     for c, f in facts
-                    if checks.matches(domain_rule, f)
+                    if (
+                        str(c.id) in by_kind.get(rule.kind, set())
+                        if rule.kind in opt.KINDS
+                        else checks.matches(domain_rule, f)
+                    )
                 ],
             )
         )
@@ -252,7 +271,7 @@ def update_check_rule(rule_id: uuid.UUID, data: CheckRuleUpdate, admin: AdminUse
         params = checks.check_params(rule.kind, data.params)
     except checks.ParamsError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from None
-    for key in params.get("exempt_areas", []):
+    for key in [*params.get("exempt_areas", []), *params.get("areas", [])]:
         _check_area(db, admin.household_id, key)
     rule.label = data.label.strip()
     rule.message = data.message.strip()

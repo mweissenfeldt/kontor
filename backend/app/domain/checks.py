@@ -106,8 +106,42 @@ def _consumer_params(params: dict) -> dict:
     }
 
 
+def _areas(params: dict, default: list[str]) -> list[str]:
+    areas = params.get("areas", default)
+    if not isinstance(areas, list) or not all(isinstance(a, str) for a in areas):
+        raise ParamsError("Bereiche müssen eine Liste von Bereichen sein")
+    return list(dict.fromkeys(areas))
+
+
+def _names(params: dict, key: str) -> list[str]:
+    names = params.get(key, [])
+    if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
+        raise ParamsError("Vertragsarten müssen eine Liste von Namen sein")
+    return list(dict.fromkeys(n.strip() for n in names))
+
+
+def _int(params: dict, key: str, default: int, low: int, high: int, label: str) -> int:
+    try:
+        value = int(params.get(key, default))
+    except (TypeError, ValueError):
+        raise ParamsError(f"{label}: bitte eine ganze Zahl angeben") from None
+    if not low <= value <= high:
+        raise ParamsError(f"{label}: {low} bis {high}")
+    return value
+
+
 _PARAMS: dict[str, Callable[[dict], dict]] = {
     CONSUMER_AUTO_RENEWAL: _consumer_params,
+    "double_insurance": lambda p: {"types": _names(p, "types")},
+    "usage_review": lambda p: {
+        "months": _int(p, "months", 12, 1, 60, "Zeitraum in Monaten"),
+        "areas": _areas(p, ["leisure"]),
+    },
+    "price_increase": lambda p: {
+        "percent": _int(p, "percent", 10, 1, 100, "Erhöhung in Prozent"),
+        "months": _int(p, "months", 12, 1, 60, "Zeitraum in Monaten"),
+    },
+    "price_above_benchmark": lambda p: {},
 }
 
 
@@ -123,6 +157,29 @@ def _months(n: int) -> str:
 
 def describe(kind: str, params: dict) -> str:
     """When the rule applies, in plain German, with the current parameters."""
+    if kind == "double_insurance":
+        return (
+            "Greift, wenn zwei laufende Verträge einer der gewählten Vertragsarten dasselbe "
+            "Objekt oder dieselbe Person absichern (bei Fahrzeugen zählt das Objekt). "
+            "Ersparnis: der günstigere Vertrag."
+        )
+    if kind == "usage_review":
+        months = _months(int(params.get("months", 12)))
+        return (
+            f"Fragt bei laufenden Verträgen der gewählten Bereiche nach, wenn seit {months} "
+            "niemand „Behalten“ entschieden hat. Ersparnis: die Jahreskosten."
+        )
+    if kind == "price_increase":
+        return (
+            f"Greift, wenn die festen Monatskosten laut Preisverlauf um mehr als "
+            f"{int(params.get('percent', 10))} % über dem Stand vor "
+            f"{_months(int(params.get('months', 12)))} liegen."
+        )
+    if kind == "price_above_benchmark":
+        return (
+            "Greift, wenn Monatskosten oder Arbeitspreis über dem Vergleichswert der "
+            "Vertragsart liegen. Vergleichswerte pflegst du unter Stammdaten → Vertragsarten."
+        )
     if kind == CONSUMER_AUTO_RENEWAL:
         since = date.fromisoformat(params["since"]).strftime("%d.%m.%Y")
         months = _months(int(params.get("max_notice_months", 1)))

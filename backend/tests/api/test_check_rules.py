@@ -12,10 +12,9 @@ def admin(client, db):
     return user
 
 
-def _rule(client):
+def _rule(client, kind="consumer_auto_renewal"):
     rules = client.get("/api/check-rules").json()
-    assert len(rules) == 1
-    return rules[0]
+    return next(r for r in rules if r["kind"] == kind)
 
 
 def _contract(client, **extra):

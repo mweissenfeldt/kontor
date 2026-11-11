@@ -106,6 +106,7 @@ export const TOPICS: HelpTopic[] = [
           "Der Zeitstrahl zeigt die Kündigungstage der nächsten zwölf Monate als Punkte, eingefärbt nach Ampel.",
           "„Fristen“: Verträge, die in den nächsten 90 Tagen gekündigt werden müssten, wenn du sie nicht behalten willst.",
           "„Pflege“: Verträge mit fehlenden Angaben und neue Vertragsdokumente, die noch auf einen Vertrag warten.",
+          "„Sparpotenzial“: Sparhinweise mit der geschätzten Ersparnis pro Jahr, etwa eine mögliche Doppelversicherung, ein Abo, das niemand bestätigt hat, eine deutliche Preiserhöhung oder ein Preis über dem Vergleichswert. Ein Klick öffnet den Vertrag.",
           "„Kosten nach Bereich“: wofür das Geld geht. „Neu seit deinem letzten Blick“: was andere im Haushalt seitdem geändert haben.",
         ],
       },
@@ -152,6 +153,7 @@ export const TOPICS: HelpTopic[] = [
         heading: "Oben",
         points: [
           "Kosten pro Monat (mit der nächsten Zahlung, wenn „Fällig am“ eingetragen ist), der Kündigungstag mit Ampel und der nächste sinnvolle Schritt.",
+          "Grünblaue Sparhinweise zeigen, wo sich etwas sparen lässt, mit der geschätzten Ersparnis. „Ausblenden“, wenn der Hinweis nicht passt; bei „Nutzt ihr das noch?“ bestätigt „Ja, behalten“ die Nutzung.",
           "Bei Verträgen, die du im Voraus bezahlst (etwa jährlich), legt Kontor den Kündigungstag vor das Ende des bezahlten Zeitraums, auch wenn der Vertrag rechtlich früher kündbar wäre. Fehlt der Vertragsbeginn, rechnet Kontor das Vertragsjahr ab „Fällig am“ und schreibt „angenommen“ dazu.",
           "Entscheidung: „Behalten“, „Kündigen“ oder „Später entscheiden“, mit Notiz und optional einer Wiedervorlage. Zur Wiedervorlage erinnert Kontor wie an einen Kündigungstag.",
         ],
@@ -361,6 +363,7 @@ export const TOPICS: HelpTopic[] = [
           "Den Bereich für die Auswertung.",
           "Standardfristen: Vorschläge für Mindestlaufzeit, Verlängerung und Kündigungsfrist, wenn ein neuer Vertrag dieser Art angelegt wird.",
           "Zusatzfelder: was nur diese Art hat, zum Beispiel Versicherungssumme oder Freikilometer. Kontor sucht diese Felder auch beim Lesen von Dokumenten.",
+          "Vergleichswert: was ein Vertrag dieser Art üblicherweise kostet, pro Monat oder als Arbeitspreis in ct/kWh. Teurere Verträge bekommen einen Sparhinweis.",
         ],
       },
       {
@@ -410,6 +413,16 @@ export const TOPICS: HelpTopic[] = [
           "„Regel bearbeiten“: Name, Hinweistext, Stichtag, höchste Kündigungsfrist und ausgenommene Bereiche ändern. Nach dem Speichern siehst du sofort, welche Verträge jetzt betroffen sind.",
           "„Auf Vorgabe zurücksetzen“ stellt Name, Text und Einstellungen wieder her, wie Kontor sie mitbringt.",
           "Ändern dürfen nur Verwalter; alle anderen sehen die Regeln.",
+        ],
+      },
+      {
+        heading: "Sparhinweise",
+        points: [
+          "„Doppelversicherung“: zwei laufende Verträge derselben Art für dieselbe Person oder dasselbe Objekt (bei Fahrzeugen zählt das Objekt). Einstellbar: welche Bereiche geprüft werden.",
+          "„Nutzung nachfragen“: Abos und Mitgliedschaften, bei denen seit 12 Monaten niemand „Behalten“ entschieden hat. „Ja, behalten“ am Vertrag bestätigt die Nutzung für ein weiteres Jahr.",
+          "„Preiserhöhung“: die festen Kosten sind laut Preisverlauf um mehr als 10 % gegenüber vor 12 Monaten gestiegen.",
+          "„Preis über Vergleichswert“: teurer als der Vergleichswert der Vertragsart (Stammdaten → Vertragsarten).",
+          "Am Vertrag lässt sich jeder Sparhinweis ausblenden. Preis-Hinweise kommen wieder, wenn sich der Preis danach ändert.",
         ],
       },
     ],

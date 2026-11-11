@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, FilePlus2, History, RefreshCw, Wrench } from "lucide-react";
+import { CalendarClock, FilePlus2, History, PiggyBank, RefreshCw, Wrench } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { post, type Session } from "../api";
 import { Card, PageTitle } from "../components/Layout";
 import { daysPhrase, LIGHT, TrafficLight } from "../components/TrafficLight";
 import { EmptyState } from "../components/ui";
-import { useActivity, useAreaLabel, useContracts, useIntegrationStatus } from "../queries";
+import { useActivity, useAreaLabel, useContracts, useIntegrationStatus, useOptimizations } from "../queries";
 import { careReason, type Contract, FIELD_LABELS, formatDate, formatDateTime, formatMoney } from "../types";
 import { IntakeHint } from "./IntakePage";
 import { WelcomeCard } from "../help/WelcomeCard";
@@ -163,6 +164,8 @@ export function OverviewPage({ session }: { session: Session }) {
           )}
         </Card>
       </div>
+
+      <Savings />
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <AreaCosts contracts={running} total={monthly} />
@@ -360,5 +363,55 @@ function Activity() {
         </ul>
       )}
     </Card>
+  );
+}
+
+/** Optimization hints with the estimated saving per year, largest first. */
+function Savings() {
+  const { data } = useOptimizations();
+  const [all, setAll] = useState(false);
+  if (!data || data.items.length === 0) return null;
+  const shown = all ? data.items : data.items.slice(0, 6);
+  return (
+    <div className="mt-6">
+      <Card
+        title="Sparpotenzial"
+        description={`Etwa ${formatMoney(data.total_saving)} im Jahr, wenn ihr alle Hinweise umsetzt. Hinweise ein- und ausschalten: Stammdaten → Prüfregeln.`}
+        action={<PiggyBank className="h-5 w-5 text-muted" strokeWidth={1.75} />}
+      >
+        <ul className="-mx-2">
+          {shown.map((item) => (
+            <li key={`${item.contract_id}-${item.kind}`}>
+              <Link to={`/vertraege/${item.contract_id}`} className="flex items-start gap-3 rounded-[var(--radius-control)] px-2 py-2.5 hover:bg-canvas">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {item.title}
+                    {item.related_titles.length > 0 && <span className="font-normal text-muted"> und {item.related_titles.join(", ")}</span>}
+                  </span>
+                  <span className="block text-sm text-muted">
+                    {item.label}: {item.detail}
+                  </span>
+                </span>
+                <span className="tabular shrink-0 text-right text-sm">
+                  {item.saving ? (
+                    <>
+                      <span className="block font-medium">{formatMoney(item.saving)}</span>
+                      <span className="block text-xs text-muted">im Jahr</span>
+                    </>
+                  ) : (
+                    <span className="text-xs text-muted">Ersparnis offen</span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {data.items.length > 6 && (
+          <button onClick={() => setAll(!all)} className="mt-2 text-sm text-accent-ink hover:underline">
+            {all ? "Weniger anzeigen" : `Alle ${data.items.length} Hinweise anzeigen`}
+          </button>
+        )}
+      </Card>
+    </div>
   );
 }

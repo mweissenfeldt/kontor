@@ -14,6 +14,13 @@ from sqlalchemy.orm import Session
 from app.domain.checks import CONSUMER_AUTO_RENEWAL
 from app.domain.custom_fields import FieldDefinition as F
 from app.domain.custom_fields import FieldType as T
+from app.domain.optimization import (
+    DOUBLE_INSURANCE,
+    DOUBLE_TYPES,
+    PRICE_ABOVE_BENCHMARK,
+    PRICE_INCREASE,
+    USAGE_REVIEW,
+)
 from app.models import CheckRuleRecord, ContractArea, ContractType, Household
 from app.models.contracts import Area
 
@@ -181,6 +188,30 @@ CHECK_RULES = [
         "message": "Regel bitte prüfen: Verbraucherverträge ab 01.03.2022 dürfen sich nur noch "
         "unbefristet verlängern und müssen dann mit höchstens einem Monat Frist kündbar sein.",
         "params": {"since": "2022-03-01", "max_notice_months": 1, "exempt_areas": ["insurance"]},
+    },
+    {
+        "kind": DOUBLE_INSURANCE,
+        "label": "Doppelversicherung",
+        "message": "Sparhinweis: möglicherweise doppelt versichert.",
+        "params": {"types": list(DOUBLE_TYPES)},
+    },
+    {
+        "kind": USAGE_REVIEW,
+        "label": "Nutzung nachfragen",
+        "message": "Nutzt ihr das noch?",
+        "params": {"months": 12, "areas": ["leisure"]},
+    },
+    {
+        "kind": PRICE_INCREASE,
+        "label": "Preiserhöhung",
+        "message": "Sparhinweis: Der Preis ist deutlich gestiegen.",
+        "params": {"percent": 10, "months": 12},
+    },
+    {
+        "kind": PRICE_ABOVE_BENCHMARK,
+        "label": "Preis über Vergleichswert",
+        "message": "Sparhinweis: teurer als der Vergleichswert der Vertragsart.",
+        "params": {},
     },
 ]
 

@@ -37,6 +37,7 @@ AUDITED_FIELDS = (
     "payment_due_date",
     "tax_category",
     "tax_share_percent",
+    "dismissed_hints",
     "payment_method",
     "mandate_reference",
     "responsible_user_id",

@@ -44,7 +44,8 @@ def test_default_contract_types_and_rules_exist(client, admin):
     sign_in(client, admin)
     names = [t["name"] for t in client.get("/api/contract-types").json()]
     assert {"Hausrat", "Kfz-Versicherung", "Strom", "Mobilfunk", "Abo/Mitgliedschaft"} <= set(names)
-    assert client.get("/api/check-rules").json()[0]["kind"] == "consumer_auto_renewal"
+    kinds = {r["kind"] for r in client.get("/api/check-rules").json()}
+    assert {"consumer_auto_renewal", "double_insurance", "usage_review"} <= kinds
 
 
 def test_create_contract_with_deadline_cost_and_custom_fields(client, db, admin):

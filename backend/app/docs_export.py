@@ -182,6 +182,9 @@ COLUMNS: dict[str, str] = {
     "contract_area.position": "Reihenfolge in Auswahllisten",
     "contract_type.field_definitions": "Zusatzfelder als JSON-Liste: key, label, type, unit, options",
     "contract_type.default_terms": "Vorschlagswerte für Laufzeit und Frist beim Anlegen",
+    "contract_type.benchmark_monthly": "Vergleichswert: übliche Kosten pro Monat; teurere Verträge "
+    "bekommen den Sparhinweis „Preis über Vergleichswert“",
+    "contract_type.benchmark_unit_price": "Vergleichswert Arbeitspreis in € je kWh (Energie)",
     "contract.title": "Bezeichnung des Vertrags",
     "contract.provider_id": "Anbieter",
     "contract.contract_type_id": "Vertragsart",
@@ -201,6 +204,8 @@ COLUMNS: dict[str, str] = {
     "contract.cancellation_confirmed_on": "Kündigungsbestätigung erhalten am",
     "contract.contract_date": "Abschlussdatum (für Prüfregeln)",
     "contract.payment_frequency_months": "Zahlungsweise in Monaten (1, 3, 6, 12)",
+    "contract.dismissed_hints": "Ausgeblendete Sparhinweise je Art mit Datum (JSON); "
+    "Preis-Hinweise kommen nach einer Preisänderung wieder",
     "contract.tax_category": "Steuerkategorie (Steuer-Übersicht): Vorsorge, Altersvorsorge, "
     "Werbungskosten, Fahrzeug, haushaltsnahe Dienstleistungen, Handwerker, Spenden, Betrieb",
     "contract.tax_share_percent": "Steuerlich relevanter Anteil in Prozent (z. B. beruflicher "

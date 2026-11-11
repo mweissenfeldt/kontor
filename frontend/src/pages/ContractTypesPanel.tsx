@@ -49,6 +49,8 @@ interface Draft {
   area: Area;
   terms: Terms;
   fields: (FieldDefinition & { isNew?: boolean; optionsText?: string })[];
+  benchmarkMonthly: string;
+  benchmarkCent: string; // ct/kWh as typed, stored as €/kWh
 }
 
 type TypeWithCount = ContractType & { contract_count: number };
@@ -76,6 +78,8 @@ function toDraft(t: ContractType | null): Draft {
     area: t?.area ?? "",
     terms: { ...((t?.default_terms ?? {}) as Terms) },
     fields: (t?.field_definitions ?? []).map((f) => ({ ...f, optionsText: (f.options ?? []).join(", ") })),
+    benchmarkMonthly: t?.benchmark_monthly ? String(Number(t.benchmark_monthly)).replace(".", ",") : "",
+    benchmarkCent: t?.benchmark_unit_price ? String(Number(t.benchmark_unit_price) * 100).replace(".", ",") : "",
   };
 }
 
@@ -188,7 +192,16 @@ function TypeForm({
           }
           return def;
         });
-      const body = { name: draft.name.trim(), area: draft.area, field_definitions: fields, default_terms: draft.terms };
+      const decimal = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : null);
+      const cent = decimal(draft.benchmarkCent);
+      const body = {
+        name: draft.name.trim(),
+        area: draft.area,
+        field_definitions: fields,
+        default_terms: draft.terms,
+        benchmark_monthly: decimal(draft.benchmarkMonthly),
+        benchmark_unit_price: cent === null ? null : Math.round(cent * 100) / 10000,
+      };
       return type ? put<ContractType>(`/contract-types/${type.id}`, body) : post<ContractType>("/contract-types", body);
     },
     onSuccess: (saved) => {
@@ -265,6 +278,28 @@ function TypeForm({
                 onChange={(v) => setTerm("notice_unit", v)}
                 empty="–"
                 options={NOTICE_UNITS}
+              />
+            </div>
+          </section>
+
+          <section>
+            <h3 className="text-sm font-semibold">Vergleichswert</h3>
+            <p className="mb-3 text-xs text-muted">
+              Was ein Vertrag dieser Art üblicherweise kostet. Teurere Verträge bekommen den Sparhinweis „Preis über Vergleichswert“. Leer lassen, wenn es
+              keinen sinnvollen Wert gibt.
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              <TextInput
+                label="Kosten pro Monat (€)"
+                value={draft.benchmarkMonthly}
+                onChange={(v) => setDraft((d) => ({ ...d, benchmarkMonthly: v }))}
+                placeholder="z. B. 15"
+              />
+              <TextInput
+                label="Arbeitspreis (ct/kWh)"
+                value={draft.benchmarkCent}
+                onChange={(v) => setDraft((d) => ({ ...d, benchmarkCent: v }))}
+                placeholder="nur Energie, z. B. 30"
               />
             </div>
           </section>

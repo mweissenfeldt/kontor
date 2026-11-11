@@ -23,6 +23,10 @@ MIN_RELIABLE_DAYS = 30
 CENT = Decimal("0.01")
 
 
+# Gas meters count m³, gas is billed in kWh (m³ × calorific value × state number).
+GAS_KWH_PER_M3 = Decimal("10.5")
+
+
 @dataclass(frozen=True)
 class Reading:
     read_on: date

@@ -30,6 +30,7 @@ from app.models import (
 )
 from app.models.contracts import ContractStatus, DecisionKind, PartyRole, PriceKind
 from app.services import contracts as svc
+from app.services import optimization as opt_svc
 from app.services import sync
 from app.services.access import can_edit, can_view, own_person_ids
 
@@ -128,6 +129,24 @@ class ContractOut(ContractIn):
     can_edit: bool
     cancellation_sent_on: date | None = None
     cancellation_confirmed_on: date | None = None
+    optimizations: list["OptimizationOut"] = []
+
+
+class RelatedOut(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
+class OptimizationOut(BaseModel):
+    kind: str
+    label: str
+    message: str
+    detail: str
+    saving: Decimal | None
+    related: list[RelatedOut] = []
+
+
+ContractOut.model_rebuild()
 
 
 # --- helpers -----------------------------------------------------------------
@@ -138,6 +157,8 @@ class Context:
 
     def __init__(self, db: DbSession, user: User):
         hh = user.household_id
+        self._db, self._user = db, user
+        self._optimizations: dict[str, list[OptimizationOut]] | None = None
         self.today = date.today()
         self.person_ids = own_person_ids(db, user)
         self.types = {
@@ -162,6 +183,37 @@ def _next_payment(contract: Contract, today: date) -> dict:
     if due is None or amount is None:
         return {}
     return {"next_payment_due": due, "next_payment_amount": amount}
+
+
+def optimizations_by_contract(ctx: Context) -> dict[str, list[OptimizationOut]]:
+    """Optimization hints per contract id, computed once per request."""
+    if ctx._optimizations is None:
+        rules = {r.kind: r for r in ctx.rules}
+        found = opt_svc.findings(ctx._db, ctx._user, ctx.person_ids, ctx.today)
+        titles = {}
+        if found:
+            ids = {uuid.UUID(i) for f in found for i in f.related}
+            titles = {
+                str(c.id): c.title
+                for c in ctx._db.scalars(select(Contract).where(Contract.id.in_(ids)))
+            }
+        result: dict[str, list[OptimizationOut]] = {}
+        for f in found:
+            rule = rules.get(f.kind)
+            result.setdefault(f.contract_id, []).append(
+                OptimizationOut(
+                    kind=f.kind,
+                    label=rule.label if rule else f.kind,
+                    message=rule.message if rule else "",
+                    detail=f.detail,
+                    saving=f.saving,
+                    related=[
+                        RelatedOut(id=uuid.UUID(i), title=titles.get(i, "")) for i in f.related
+                    ],
+                )
+            )
+        ctx._optimizations = result
+    return ctx._optimizations
 
 
 def contract_out(
@@ -193,6 +245,7 @@ def contract_out(
         can_edit=can_edit(user, contract, ctx.person_ids),
         cancellation_sent_on=contract.cancellation_sent_on,
         cancellation_confirmed_on=contract.cancellation_confirmed_on,
+        optimizations=optimizations_by_contract(ctx).get(str(contract.id), []),
     )
     return ContractOut(**data)
 

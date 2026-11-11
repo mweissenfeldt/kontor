@@ -35,6 +35,8 @@ export interface ContractType {
   area: Area;
   field_definitions: FieldDefinition[];
   default_terms: Partial<ContractInput>;
+  benchmark_monthly?: string | null;
+  benchmark_unit_price?: string | null;
 }
 
 export interface Person {
@@ -235,6 +237,23 @@ export interface Contract extends ContractInput {
   can_edit: boolean;
   cancellation_sent_on: string | null;
   cancellation_confirmed_on: string | null;
+  optimizations: Optimization[];
+}
+
+export type OptimizationKind = "double_insurance" | "usage_review" | "price_increase" | "price_above_benchmark";
+
+export interface Optimization {
+  kind: OptimizationKind;
+  label: string;
+  message: string;
+  detail: string;
+  saving: string | null;
+  related: { id: string; title: string }[];
+}
+
+export interface OptimizationOverview {
+  total_saving: string;
+  items: { contract_id: string; title: string; kind: OptimizationKind; label: string; detail: string; saving: string | null; related_titles: string[] }[];
 }
 
 export const emptyContract = (): ContractInput => ({

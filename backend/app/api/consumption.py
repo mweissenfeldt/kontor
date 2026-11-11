@@ -22,8 +22,7 @@ from app.services.access import can_view
 
 router = APIRouter(prefix="/api", tags=["consumption"])
 
-# Gas meters count m³, gas is billed in kWh (m³ × calorific value × state number).
-GAS_KWH_PER_M3 = Decimal("10.5")
+GAS_KWH_PER_M3 = cons.GAS_KWH_PER_M3
 
 UNITS = {
     MeterMedium.ELECTRICITY: "kWh",

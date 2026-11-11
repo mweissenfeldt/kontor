@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -176,6 +177,9 @@ class ContractType(IdMixin, TimestampMixin, HouseholdMixin, Base):
     field_definitions: Mapped[list[dict]] = mapped_column(JSONB, default=list)
     # Default terms suggested when a contract of this type is created.
     default_terms: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # Reference values for the optimization hint "price above benchmark".
+    benchmark_monthly: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    benchmark_unit_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
 
 
 class Contract(IdMixin, TimestampMixin, HouseholdMixin, Base):
@@ -227,6 +231,10 @@ class Contract(IdMixin, TimestampMixin, HouseholdMixin, Base):
     custom_fields: Mapped[dict] = mapped_column(JSONB, default=dict)
     # Origin per field, e.g. {"start_date": "document_confirmed", "title": "manual"}.
     field_sources: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # Optimization hints the user dismissed: {"price_increase": "2026-11-11", ...}.
+    dismissed_hints: Mapped[dict] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
 
     parties: Mapped[list["ContractParty"]] = relationship(cascade="all, delete-orphan")
     prices: Mapped[list["PricePeriod"]] = relationship(cascade="all, delete-orphan")
