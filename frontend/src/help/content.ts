@@ -388,6 +388,37 @@ export const TOPICS: HelpTopic[] = [
     ],
   },
   {
+    key: "bank",
+    title: "Kontoabgleich",
+    route: "/kontoabgleich",
+    summary: "Kontoumsätze einlesen und die Abbuchungen den Verträgen zuordnen.",
+    sections: [
+      {
+        heading: "So geht's",
+        points: [
+          "Im Online-Banking die Umsätze als CSV-Datei exportieren, am besten die letzten 13 Monate: Dann sind auch jährliche Zahlungen wie Kfz-Steuer oder Wartung dabei. DKB und C24 funktionieren, die meisten anderen Banken auch.",
+          "Dateien unter „CSV-Dateien auswählen“ hochladen, auch mehrere auf einmal (etwa beide Konten).",
+          "Kontor sucht zu jeder Abbuchung den Vertrag: über die Mandatsreferenz, die IBAN oder Gläubiger-ID des Anbieters oder den Namen. Bei „erkannt über Name“ kurz prüfen, ob es wirklich der richtige Vertrag ist.",
+        ],
+      },
+      {
+        heading: "Vorschläge prüfen",
+        points: [
+          "Je Vertrag schlägt Kontor Zahlungsweise, „Fällig am“, Mandatsreferenz und bei abweichendem Betrag einen neuen Preis vor. Angehakt wird übernommen; was schon so in Kontor steht, erscheint nicht.",
+          "Rot markiert: Der Vertrag ist gekündigt, aber es wird weiter abgebucht.",
+          "„Wiederkehrende Abbuchungen ohne Vertrag“: Lastschriften und regelmäßige Zahlungen, die Kontor keinem Vertrag zuordnen konnte. Du kannst sie einem Vertrag zuordnen oder einen neuen Vertrag anlegen.",
+        ],
+      },
+      {
+        heading: "Was gespeichert wird",
+        points: [
+          "Nur die Abbuchungen der Verträge, die du übernimmst. Alle anderen Umsätze verwirft Kontor sofort.",
+          "Nach dem Übernehmen kennt Kontor die Mandatsreferenz; beim nächsten Einlesen klappt die Zuordnung dann automatisch.",
+        ],
+      },
+    ],
+  },
+  {
     key: "wallos",
     title: "Wallos-Import",
     route: "/wallos",
@@ -443,6 +474,7 @@ export function topicFor(pathname: string, search: string): HelpTopic | undefine
   else if (pathname.startsWith("/stammdaten"))
     key = tab === "types" || tab === "areas" || tab === "rules" ? tab : "masterdata";
   else if (pathname.startsWith("/wallos")) key = "wallos";
+  else if (pathname.startsWith("/kontoabgleich")) key = "bank";
   else if (pathname.startsWith("/hilfe")) return undefined;
   return TOPICS.find((t) => t.key === key);
 }

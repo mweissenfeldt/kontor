@@ -5,6 +5,7 @@ import {
   FileStack,
   Gauge,
   House,
+  Landmark,
   LifeBuoy,
   LogOut,
   PanelLeftClose,
@@ -35,6 +36,7 @@ const NAV: NavItem[] = [
   { to: "/kosten", label: "Kosten", icon: Wallet },
   { to: "/verbrauch", label: "Verbrauch", icon: Gauge },
   { to: "/stammdaten", label: "Stammdaten", icon: Users },
+  { to: "/kontoabgleich", label: "Kontoabgleich", icon: Landmark },
   { to: "/wallos", label: "Wallos-Import", icon: RefreshCw },
   { to: "/hilfe", label: "Hilfe", icon: LifeBuoy },
 ];

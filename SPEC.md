@@ -158,6 +158,7 @@ Alle drei Funktionen sind mit vertretbarem Aufwand machbar. Der Kontoabgleich br
 - **Zugang zur Bank:** Direkt per FinTS mit der Bibliothek [python-fints](https://github.com/raphaelm/python-fints). Sie unterstützt das Abrufen von Kontoauszügen und Salden mit PIN/TAN und läuft komplett auf dem eigenen Server. Wegen PSD2 verlangt die Bank etwa alle 90 Tage eine TAN; die App erinnert daran und fragt die TAN in der Oberfläche ab.
 - **Nicht mehr verfügbar:** GoCardless Bank Account Data (früher Nordigen) nimmt laut [Actual-Budget-Doku](https://actualbudget.org/docs/advanced/bank-sync/gocardless/) seit Juli 2025 keine neuen Konten mehr an.
 - **Rückfalloption:** Import von CSV- oder CAMT-Dateien aus dem Online-Banking, falls eine Bank FinTS nicht sauber unterstützt.
+- **Umgesetzt zuerst (11.11.2026, mit Marco abgestimmt):** CSV-Import statt FinTS, weil er ohne PIN/TAN auf dem Server auskommt und 13 Monate Verlauf auf einmal liefert (nötig für Jahreszahlungen). Unterstützt: DKB (neues Online-Banking), C24 (Mandat und Gläubiger-ID aus dem Verwendungszweck), übrige Banken mit „Buchungsdatum“ und „Betrag“. Zusätzlich zu den drei Hinweisen schlägt der Abgleich Zahlungsweise, „Fällig am“, Mandatsreferenz und Gläubiger-ID vor; manuelle Zuordnung unerkannter Abbuchungen. CAMT und FinTS folgen bei Bedarf.
 - **Sicherheit:** Nur lesender Zugriff, keine Überweisungen. PIN als Geheimnis in Coolify, nicht in der Datenbank. Umsätze ohne Vertragsbezug werden nach dem Abgleich verworfen statt gespeichert.
 
 **Claude-Anbindung per MCP**

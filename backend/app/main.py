@@ -6,6 +6,7 @@ from app import worker
 from app.api import (
     areas,
     auth,
+    banking,
     cancellation,
     catalog,
     consumption,
@@ -52,6 +53,7 @@ app.include_router(extractions.router)
 app.include_router(intake.router)
 app.include_router(integrations.router)
 app.include_router(payments.router)
+app.include_router(banking.router)
 
 
 @app.get("/api/health")
