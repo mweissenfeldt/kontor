@@ -38,7 +38,7 @@ Der MVP deckt Erfassen, Fristen, Erinnerungen und Kostenübersicht ab; Verbräuc
 | Verbrauch | Hochrechnung Nachzahlung oder Guthaben aus Zählerstand, Tarif und Abschlag | Stufe 2 |
 | Kündigung | Kündigungsschreiben als PDF aus Vorlage, Status "gekündigt, Bestätigung offen" | Stufe 2 |
 | Optimierung | Hinweise: Preis über Vergleichswert, Doppelversicherung, ungenutzte Verträge, rechtlich auffällige Laufzeit | Stufe 3 |
-| Steuer | Markierung steuerrelevanter Verträge, Jahresexport für die Steuererklärung | Stufe 3 |
+| Steuer | Markierung steuerrelevanter Verträge, Jahresexport für die Steuererklärung (umgesetzt 11.11.2026: Kategorie und Anteil am Vertrag, Seite „Steuern“ je Jahr nach Anlage und Person, Beträge laut Konto oder berechnet, CSV und Druck) | Stufe 3 |
 | Kontoabgleich | Bankumsätze per CSV-Import einlesen und Verträgen zuordnen (FinTS verworfen, 11.11.2026) | Stufe 4 |
 | Kündigungsversand | Versand per Mail oder Brief-API nach Freigabe | Stufe 4 |
 | Tarifvergleich | KI-Recherche von Alternativen mit Quellen | Stufe 4 |

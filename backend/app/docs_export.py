@@ -201,6 +201,10 @@ COLUMNS: dict[str, str] = {
     "contract.cancellation_confirmed_on": "Kündigungsbestätigung erhalten am",
     "contract.contract_date": "Abschlussdatum (für Prüfregeln)",
     "contract.payment_frequency_months": "Zahlungsweise in Monaten (1, 3, 6, 12)",
+    "contract.tax_category": "Steuerkategorie (Steuer-Übersicht): Vorsorge, Altersvorsorge, "
+    "Werbungskosten, Fahrzeug, haushaltsnahe Dienstleistungen, Handwerker, Spenden, Betrieb",
+    "contract.tax_share_percent": "Steuerlich relevanter Anteil in Prozent (z. B. beruflicher "
+    "Anteil, Lohnanteil, Haftpflichtanteil); Standard 100",
     "contract.payment_due_date": "Fällig am: ein beliebiger Zahlungstermin; mit der Zahlungsweise "
     "ergibt sich der Zahlungsplan (Liquiditätsvorschau, Fristen bei Vorauszahlung)",
     "contract.payment_method": "Zahlungsweg (frei, z. B. Lastschrift)",

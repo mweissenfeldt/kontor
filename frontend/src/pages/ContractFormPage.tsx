@@ -19,6 +19,8 @@ import {
   formatDate,
   formatMoney,
   STATUS_LABELS,
+  TAX_CATEGORIES,
+  type TaxCategory,
 } from "../types";
 import { NewContractTypeInline } from "./ContractTypesPanel";
 
@@ -372,6 +374,27 @@ export function ContractFormPage({ session }: { session: Session }) {
                 label="Privat (nur Verwalter und beteiligte Personen sehen den Vertrag)"
                 checked={form.is_private}
                 onChange={(v) => set("is_private", v)}
+              />
+            </div>
+          </Card>
+
+          <Card title="Steuer" description="Für die Steuer-Übersicht: in welche Kategorie der Vertrag gehört und welcher Anteil zählt.">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <Select
+                label="Steuerkategorie"
+                value={form.tax_category}
+                onChange={(v) => set("tax_category", v as TaxCategory | null)}
+                empty="nicht steuerrelevant"
+                options={Object.entries(TAX_CATEGORIES).map(([value, c]) => ({ value, label: c.label }))}
+                hint={form.tax_category ? TAX_CATEGORIES[form.tax_category].hint : undefined}
+              />
+              <TextInput
+                label="Anteil in %"
+                type="number"
+                value={form.tax_share_percent}
+                onChange={(v) => set("tax_share_percent", v === "" ? 100 : Math.min(100, Math.max(0, Number(v))))}
+                disabled={!form.tax_category}
+                hint="z. B. beruflicher Anteil, Lohnanteil"
               />
             </div>
           </Card>

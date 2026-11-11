@@ -35,6 +35,8 @@ AUDITED_FIELDS = (
     "contract_date",
     "payment_frequency_months",
     "payment_due_date",
+    "tax_category",
+    "tax_share_percent",
     "payment_method",
     "mandate_reference",
     "responsible_user_id",
@@ -80,6 +82,18 @@ def period_cost(prices: list[PricePeriod], at: date, months: int) -> Decimal | N
         return None
     total = sum((p.amount * months / p.interval_months for p in fixed), Decimal(0))
     return total.quantize(Decimal("0.01"))
+
+
+def period_cost_backfilled(prices: list[PricePeriod], at: date, months: int) -> Decimal | None:
+    """Like period_cost, but before the first recorded price the earliest one is assumed.
+
+    Imported contracts often have their first price dated on the import day although
+    the contract was paid before; for past years that price is the best estimate.
+    """
+    cost = period_cost(prices, at, months)
+    if cost is None and prices:
+        cost = period_cost(prices, min(p.valid_from for p in prices), months)
+    return cost
 
 
 def monthly_cost(prices: list[PricePeriod], today: date) -> Decimal | None:

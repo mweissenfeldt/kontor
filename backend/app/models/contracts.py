@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.deadlines import NoticeBasis, NoticeUnit
+from app.domain.tax import TaxCategory
 from app.models.auth import str_enum
 from app.models.base import Base, HouseholdMixin, IdMixin, TimestampMixin
 
@@ -214,6 +215,8 @@ class Contract(IdMixin, TimestampMixin, HouseholdMixin, Base):
     payment_frequency_months: Mapped[int | None] = mapped_column(Integer)
     # Any one due date; with the frequency it gives the payment schedule.
     payment_due_date: Mapped[date | None] = mapped_column(Date)
+    tax_category: Mapped[TaxCategory | None] = mapped_column(str_enum(TaxCategory))
+    tax_share_percent: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
     payment_method: Mapped[str | None] = mapped_column(String(50))
     mandate_reference: Mapped[str | None] = mapped_column(String(35))
     responsible_user_id: Mapped[uuid.UUID | None] = mapped_column(

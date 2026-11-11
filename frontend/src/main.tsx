@@ -19,6 +19,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { MasterDataPage } from "./pages/MasterDataPage";
 import { TwoFactorPage } from "./pages/TwoFactorPage";
+import { TaxPage } from "./pages/TaxPage";
 import { WallosPage } from "./pages/WallosPage";
 import { useSession } from "./session";
 
@@ -46,6 +47,7 @@ function App() {
         <Route path="/kosten" element={<CostsPage />} />
         <Route path="/verbrauch" element={<ConsumptionPage session={session} />} />
         <Route path="/stammdaten" element={<MasterDataPage session={session} />} />
+        <Route path="/steuern" element={<TaxPage />} />
         <Route path="/kontoabgleich" element={<BankPage session={session} />} />
         <Route path="/wallos" element={<WallosPage />} />
         <Route path="/hilfe" element={<HelpPage />} />

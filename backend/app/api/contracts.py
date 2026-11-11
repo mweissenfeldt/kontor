@@ -13,6 +13,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.domain import payments
 from app.domain.custom_fields import FieldDefinition, FieldValidationError, clean
 from app.domain.deadlines import NoticeBasis, NoticeUnit, TrafficLight
+from app.domain.tax import TaxCategory
 from app.models import (
     CheckRuleRecord,
     Contract,
@@ -61,6 +62,8 @@ class ContractIn(BaseModel):
     contract_date: date | None = None
     payment_frequency_months: int | None = Field(default=None, ge=1, le=120)
     payment_due_date: date | None = None
+    tax_category: TaxCategory | None = None
+    tax_share_percent: int = Field(default=100, ge=0, le=100)
     payment_method: str | None = Field(default=None, max_length=50)
     mandate_reference: str | None = Field(default=None, max_length=35)
     responsible_user_id: uuid.UUID | None = None

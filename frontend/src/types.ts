@@ -124,6 +124,31 @@ export interface MeterItem {
 
 export type NoticeUnit = "days" | "weeks" | "months";
 export type NoticeBasis = "term_end" | "month_end" | "quarter_end" | "anytime" | "none";
+export type TaxCategory =
+  | "provision"
+  | "retirement"
+  | "work_expense"
+  | "vehicle"
+  | "household_service"
+  | "craftsman"
+  | "donation"
+  | "business";
+
+/** Same wording as app/domain/tax.py; hint shown under the selection. */
+export const TAX_CATEGORIES: Record<TaxCategory, { label: string; hint: string }> = {
+  provision: {
+    label: "Vorsorgeaufwendungen (Versicherungen)",
+    hint: "Haftpflicht, BU, Risikoleben, Unfall, Kranken-/Pflegezusatz. Kfz-Versicherung: nur Haftpflichtanteil als Anteil eintragen.",
+  },
+  retirement: { label: "Altersvorsorge (Basisrente, Riester)", hint: "Rürup in der Anlage Vorsorgeaufwand, Riester in der Anlage AV." },
+  work_expense: { label: "Werbungskosten", hint: "Beruflich genutzte Verträge; beruflichen Anteil eintragen (Anlage N)." },
+  vehicle: { label: "Fahrzeug (beruflicher/betrieblicher Anteil)", hint: "Kfz-Kosten mit dem beruflich oder betrieblich genutzten Anteil." },
+  household_service: { label: "Haushaltsnahe Dienstleistungen (§ 35a)", hint: "Nur Lohn- und Fahrtkosten, unbar bezahlt; Anteil laut Rechnung." },
+  craftsman: { label: "Handwerkerleistungen (§ 35a)", hint: "Etwa Heizungswartung: nur der Lohnanteil laut Rechnung als Anteil." },
+  donation: { label: "Spenden und Mitgliedsbeiträge", hint: "Gemeinnützige Organisationen; Zuwendungsbestätigung aufbewahren." },
+  business: { label: "Betriebsausgaben (Business)", hint: "Betrieblicher Anteil für die EÜR." },
+};
+
 export type ContractStatus = "draft" | "active" | "cancelled" | "ended";
 export type PartyRole = "holder" | "insured" | "authorized" | "beneficiary";
 export type PriceKind = "premium" | "installment" | "base_price" | "unit_price";
@@ -161,6 +186,8 @@ export interface ContractInput {
   contract_date: string | null;
   payment_frequency_months: number | null;
   payment_due_date: string | null;
+  tax_category: TaxCategory | null;
+  tax_share_percent: number;
   payment_method: string | null;
   mandate_reference: string | null;
   responsible_user_id: string | null;
@@ -228,6 +255,8 @@ export const emptyContract = (): ContractInput => ({
   contract_date: null,
   payment_frequency_months: null,
   payment_due_date: null,
+  tax_category: null,
+  tax_share_percent: 100,
   payment_method: null,
   mandate_reference: null,
   responsible_user_id: null,
@@ -336,6 +365,8 @@ export const FIELD_LABELS: Record<string, string> = {
   contract_date: "Vertragsdatum",
   payment_frequency_months: "Zahlungsweise",
   payment_due_date: "Fällig am",
+  tax_category: "Steuerkategorie",
+  tax_share_percent: "Steuerlicher Anteil",
   payment_method: "Zahlungsweg",
   mandate_reference: "Mandatsreferenz",
   responsible_user_id: "Zuständig",
@@ -459,4 +490,34 @@ export interface PaymentForecast {
   total: string;
   unscheduled: { contract_id: string; title: string; every_months: number; amount: string }[];
   without_price: number;
+}
+
+export interface TaxRow {
+  contract_id: string;
+  title: string;
+  provider_name: string | null;
+  contract_number: string | null;
+  paid: string;
+  share_percent: number;
+  deductible: string;
+  from_bank: number;
+  calculated: number;
+  projected: number;
+  estimated_without_schedule: boolean;
+  documents: number;
+}
+
+export interface TaxOverview {
+  year: number;
+  complete: boolean;
+  categories: {
+    key: TaxCategory;
+    label: string;
+    form: string;
+    hint: string;
+    total: string;
+    persons: { person: string; total: string; rows: TaxRow[] }[];
+  }[];
+  total: string;
+  suggestions: { contract_id: string; title: string; contract_type_name: string | null; category: TaxCategory; label: string; can_edit: boolean }[];
 }

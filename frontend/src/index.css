@@ -35,6 +35,19 @@ body {
   font-feature-settings: "tnum" 0;
 }
 
+/* Printing (e.g. the tax overview): content only, no navigation or buttons. */
+@media print {
+  aside,
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}
+
 /* iOS Safari zooms into inputs under 16px and keeps the page zoomed. */
 @media (max-width: 767px) {
   input,

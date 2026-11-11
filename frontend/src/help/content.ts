@@ -201,6 +201,7 @@ export const TOPICS: HelpTopic[] = [
           "Den Preis trägst du nach dem Speichern im Reiter „Preise“ ein.",
           "Unter „Zahlung“: Zahlungsweise und „Fällig am“, also ein Tag, an dem bezahlt wird (z. B. 01.03. für die Kfz-Steuer). Daraus entstehen die Liquiditätsvorschau und bei Jahreszahlung der Kündigungstag.",
           "Steuern und Gebühren (Kfz-Steuer, Rundfunkbeitrag): Fristart „nicht kündbar“. Sie zählen bei den Kosten mit, brauchen aber keinen Kündigungstag.",
+          "Unter „Steuer“: Kategorie und Anteil, wenn der Vertrag für die Steuererklärung zählt. Er erscheint dann auf der Seite „Steuern“.",
         ],
       },
     ],
@@ -268,6 +269,32 @@ export const TOPICS: HelpTopic[] = [
           "Damit eine Zahlung im richtigen Monat steht, braucht der Vertrag Zahlungsweise und „Fällig am“. Fehlt das Datum, steht der Vertrag unter der Vorschau. Monatliche Zahlungen ohne Datum rechnet Kontor zum Monatsersten.",
           "Nach Bereich, nach Vertragsnehmer, nach Zahlungsweg und die zehn größten Posten.",
           "Ein Klick auf einen Balken öffnet die Vertragsliste mit genau diesen Verträgen; bei den größten Posten den Vertrag selbst.",
+        ],
+      },
+    ],
+  },
+  {
+    key: "tax",
+    title: "Steuern",
+    route: "/steuern",
+    summary: "Was ihr im Jahr für steuerlich relevante Verträge gezahlt habt, für die Steuererklärung.",
+    sections: [
+      {
+        heading: "Vorbereiten",
+        points: [
+          "Am Vertrag unter „Steuer“ eine Kategorie wählen, etwa „Vorsorgeaufwendungen“ für die Haftpflicht oder „Werbungskosten“ fürs Internet.",
+          "Zählt nur ein Teil, den Anteil in Prozent eintragen: beruflicher Anteil, Lohnanteil der Handwerkerrechnung oder der Haftpflichtanteil der Kfz-Versicherung.",
+          "Oben auf der Seite schlägt Kontor passende Verträge vor. Anhaken und übernehmen, Anteile danach am Vertrag anpassen.",
+        ],
+      },
+      {
+        heading: "Was du siehst",
+        points: [
+          "Je Kategorie die Anlage der Steuererklärung (etwa Anlage Vorsorgeaufwand, Anlage N) und darunter je Person die Verträge mit dem Betrag, der zählt.",
+          "„laut Konto“: Betrag aus dem Kontoabgleich, also tatsächlich abgebucht. „berechnet“: aus Preis und Zahlungsplan. Ein Kontoabgleich vorher macht die Zahlen genauer.",
+          "Oben das Jahr wählen. Im laufenden Jahr sind Zahlungen bis Dezember vorausberechnet.",
+          "„CSV“ lädt die Liste für eine Tabellenkalkulation herunter, „Drucken“ ergibt eine Übersicht zum Abhaken beim Ausfüllen in ELSTER.",
+          "Kontor stellt nur zusammen. Was wirklich absetzbar ist und Höchstbeträge prüft ELSTER oder deine Steuerberatung.",
         ],
       },
     ],
@@ -471,6 +498,7 @@ export function topicFor(pathname: string, search: string): HelpTopic | undefine
   else if (pathname.startsWith("/termine")) key = "deadlines";
   else if (pathname.startsWith("/kosten")) key = "costs";
   else if (pathname.startsWith("/verbrauch")) key = "consumption";
+  else if (pathname.startsWith("/steuern")) key = "tax";
   else if (pathname.startsWith("/stammdaten"))
     key = tab === "types" || tab === "areas" || tab === "rules" ? tab : "masterdata";
   else if (pathname.startsWith("/wallos")) key = "wallos";
