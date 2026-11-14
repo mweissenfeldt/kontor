@@ -64,11 +64,12 @@ Cookies: httpOnly, SameSite=Lax, `secure` bei https-Origin. Die API nimmt nur JS
 
 ## Betrieb
 
-- Coolify auf dem Hetzner-VPS, Build Pack „Docker Compose“, Auto-Deploy bei Push auf `main`.
+- Coolify auf dem Hetzner-VPS, Build Pack „Docker Compose“.
 - Domain: kontor.marcoweissenfeldt.de, zusätzlich hinter Cloudflare Access.
 - Änderungen am VPS nur nach Absprache mit Marco.
 - Doku in Docmost, Space „Kontor“ (docmost.example.org), gegliedert nach arc42. Nach jeder Phase
   Phasen-Log und betroffene Kapitel aktualisieren; Anhang A/B mit
   `uv run python -m app.docs_export datamodel|api` neu erzeugen.
-- Auto-Deploy greift nicht (GitHub erreicht Coolify nicht): nach dem Push per Coolify-API
-  deployen (siehe Docmost, Anhang C).
+- Deploy bewusst manuell (Entscheidung Marco, 14.11.2026): nach Push und grüner CI per
+  Coolify-API über SSH deployen (siehe Docmost, Anhang C); braucht den entsperrten
+  1Password-Agent. Kein Auto-Deploy, kein SSH-Zugang für GitHub, kein Poller auf dem VPS.
