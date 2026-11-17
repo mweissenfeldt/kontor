@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, Clock, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 
 import { del, post, put, type Session } from "../api";
 import { Select, TextInput } from "../components/form";
@@ -49,7 +49,15 @@ const DECISION_STYLE: Record<DecisionKind, string> = {
   later: "bg-soon-soft text-[#8a5b07]",
 };
 
-export function DecisionBox({ contract, session }: { contract: Contract; session: Session }) {
+export function DecisionBox({
+  contract,
+  session,
+  intro,
+}: {
+  contract: Contract;
+  session: Session;
+  intro?: ReactNode;
+}) {
   const onSaved = useContractSaved();
   const [choice, setChoice] = useState<DecisionKind | null>(null);
   const [note, setNote] = useState("");
@@ -77,6 +85,7 @@ export function DecisionBox({ contract, session }: { contract: Contract; session
 
   return (
     <section className="mb-6 rounded-[var(--radius-panel)] border border-line bg-surface p-5">
+      {intro && <div className="mb-4 border-b border-line pb-4">{intro}</div>}
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] text-muted">Entscheidung</p>

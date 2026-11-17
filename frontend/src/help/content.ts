@@ -152,7 +152,8 @@ export const TOPICS: HelpTopic[] = [
       {
         heading: "Oben",
         points: [
-          "Kosten pro Monat (mit der nächsten Zahlung, wenn „Fällig am“ eingetragen ist), der Kündigungstag mit Ampel und der nächste sinnvolle Schritt.",
+          "Drei Kacheln auf einen Blick: der Beitrag so, wie er abgebucht wird (z. B. „1.150,85 € jährlich“, darunter der Monatswert), die nächste Zahlung und der Kündigungstag mit Ampel.",
+          "Darunter der nächste sinnvolle Schritt und deine Entscheidung.",
           "Grünblaue Sparhinweise zeigen, wo sich etwas sparen lässt, mit der geschätzten Ersparnis. „Ausblenden“, wenn der Hinweis nicht passt; bei „Nutzt ihr das noch?“ bestätigt „Ja, behalten“ die Nutzung.",
           "Bei Verträgen, die du im Voraus bezahlst (etwa jährlich), legt Kontor den Kündigungstag vor das Ende des bezahlten Zeitraums, auch wenn der Vertrag rechtlich früher kündbar wäre. Fehlt der Vertragsbeginn, rechnet Kontor das Vertragsjahr ab „Fällig am“ und schreibt „angenommen“ dazu.",
           "Entscheidung: „Behalten“, „Kündigen“ oder „Später entscheiden“, mit Notiz und optional einer Wiedervorlage. Zur Wiedervorlage erinnert Kontor wie an einen Kündigungstag.",
@@ -161,7 +162,8 @@ export const TOPICS: HelpTopic[] = [
       {
         heading: "Die Reiter",
         points: [
-          "Angaben: Stammdaten, Laufzeit und Frist, Zahlung, Zusatzfelder der Vertragsart. „Privat“ zeigt den Vertrag nur Verwaltern und beteiligten Personen.",
+          "Überblick: alle Angaben zum Lesen, in Blöcken: Laufzeit und Kündigung, Zahlung, Vertragsdaten, Angaben der Vertragsart, Notizen. „fehlt“ markiert, was Kontor für Fristen oder Zahlungen noch braucht. Vertrags-, Kunden- und Mandatsnummer kopierst du mit dem kleinen Symbol daneben.",
+          "„Bearbeiten“ (oben oder an einem Block) öffnet das Formular, beim Block direkt an der richtigen Stelle. „Änderungen speichern“ oder „Abbrechen“ führt zurück zur Ansicht. „Privat“ (unter Vertragsdaten) zeigt den Vertrag nur Verwaltern und beteiligten Personen.",
           "Preise: der Preisverlauf. Eine Erhöhung trägst du als neuen Preis mit Datum ein; der alte bleibt sichtbar.",
           "Termine: Kündigungstag und eigene Termine wie TÜV, Wartung oder Ende einer Preisgarantie.",
           "Verlauf: wer wann was geändert hat.",
