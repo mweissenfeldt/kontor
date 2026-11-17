@@ -111,6 +111,14 @@ export const TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Monatsmail",
+        points: [
+          "Am 1. jedes Monats um 7 Uhr schickt Kontor dir eine Mail an deine Anmelde-Adresse, mit dem, was du in Kontor sehen darfst.",
+          "Darin: seltene Zahlungen ab 100 € in den nächsten sechs Wochen (monatliche Beiträge nicht, die kennst du), Kündigungstage und Termine der nächsten 60 Tage mit dem Stand deiner Entscheidung, die größten Sparhinweise und Verträge, bei denen Angaben fehlen. Jeder Eintrag hat einen Link zum Vertrag.",
+          "Konten mit der Rolle „Eingeschränkt“ bekommen keine Monatsmail.",
+        ],
+      },
+      {
         heading: "Was du tun kannst",
         points: [
           "Auf einen Vertrag in „Fristen“ klicken und oben eine Entscheidung festhalten.",

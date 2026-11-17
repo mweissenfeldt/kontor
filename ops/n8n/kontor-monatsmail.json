@@ -1,0 +1,64 @@
+{
+  "name": "Kontor – Monatsmail",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "months", "triggerAtDayOfMonth": 1, "triggerAtHour": 7 }]
+        }
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000001",
+      "name": "Am 1. um 7 Uhr",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "url": "http://kontor-backend:8000/api/integrations/monthly",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "b2c3d4e5-0002-4000-8000-000000000002",
+      "name": "Kontor: Monatsmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0],
+      "notes": "Gleiches Credential wie im Workflow „Kontor – Fälligkeiten“ (Kontor Service-Token)."
+    },
+    {
+      "parameters": {
+        "jsCode": "// One mail per person; Kontor already filtered what each one may see.\nreturn $input.first().json.mails.map(m => ({ json: m }));"
+      },
+      "id": "b2c3d4e5-0003-4000-8000-000000000003",
+      "name": "Je Person",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "kontor@example.org",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "b2c3d4e5-0004-4000-8000-000000000004",
+      "name": "Mail senden",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [720, 0],
+      "notes": "SMTP-Credential (Migadu) wie im Workflow „Kontor – Fälligkeiten“. Empfänger = Anmelde-E-Mail des Kontos in Kontor."
+    }
+  ],
+  "connections": {
+    "Am 1. um 7 Uhr": { "main": [[{ "node": "Kontor: Monatsmail", "type": "main", "index": 0 }]] },
+    "Kontor: Monatsmail": { "main": [[{ "node": "Je Person", "type": "main", "index": 0 }]] },
+    "Je Person": { "main": [[{ "node": "Mail senden", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Europe/Berlin" },
+  "pinData": {}
+}

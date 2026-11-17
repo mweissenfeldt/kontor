@@ -17,6 +17,7 @@ from app.config import get_settings
 from app.models import Contract, Deadline, Household, SyncJob
 from app.models.contracts import ContractStatus, DeadlineStatus
 from app.services import contracts as svc
+from app.services import digest as digest_svc
 from app.services import sync
 from app.services.extraction import extractors_from_settings
 
@@ -125,6 +126,51 @@ def due(_: ServiceAuth, db: DbSession, on: date | None = None):
     return DueOut(
         date=today, items=sorted(items, key=lambda i: i.days_left), failed_sync_jobs=failed
     )
+
+
+class MailOut(BaseModel):
+    email: str
+    name: str
+    subject: str
+    text: str
+    empty: bool
+
+
+class MonthlyOut(BaseModel):
+    date: date
+    mails: list[MailOut]
+
+
+@router.get("/monthly", response_model=MonthlyOut)
+def monthly(_: ServiceAuth, db: DbSession, on: date | None = None):
+    """Monthly overview mail, one per person, with what that person may see (n8n, 1st)."""
+    today = on or date.today()
+    base = get_settings().origin
+    mails = []
+    for user in digest_svc.recipients(db):
+        digest = digest_svc.for_user(db, user, today, base)
+        mails.append(
+            MailOut(
+                email=user.email,
+                name=user.name,
+                subject=digest.subject,
+                text=digest.text,
+                empty=digest.empty,
+            )
+        )
+    return MonthlyOut(date=today, mails=mails)
+
+
+class PreviewOut(BaseModel):
+    subject: str
+    text: str
+
+
+@router.get("/monthly/preview", response_model=PreviewOut)
+def monthly_preview(user: CurrentUser, db: DbSession):
+    """The monthly mail as the signed-in person would get it today."""
+    digest = digest_svc.for_user(db, user, date.today(), get_settings().origin)
+    return PreviewOut(subject=digest.subject, text=digest.text)
 
 
 @router.post("/run")
