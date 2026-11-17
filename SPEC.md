@@ -167,6 +167,7 @@ Alle drei Funktionen sind mit vertretbarem Aufwand machbar. Der Kontoabgleich br
 - Die App bekommt einen eigenen MCP-Server mit lesenden Werkzeugen: Verträge suchen, Fristen abfragen, Kostenübersicht, nicht zugeordnete Abbuchungen.
 - Damit kannst du in Claude fragen "Welche Abbuchungen haben keinen Vertrag?" oder "Was läuft im Dezember aus?". Schreibende Werkzeuge (Entscheidung festhalten, Vertrag anlegen) erst später und mit Bestätigung.
 - Die Bankdaten bleiben in der App; Claude sieht nur, was ein Werkzeug gezielt zurückgibt.
+- **Entscheidung (17.11.2026, Marco):** Bewusste Ausnahme von „Daten bleiben lokal“. Nur lesende Werkzeuge (Verträge, Fristen, Kosten), keine Bankbuchungen; Zugriff nur von Marcos Geräten mit eigenem Token je Gerät, erreichbar über SSH-Tunnel oder Cloudflare Access, nicht offen im Netz.
 
 **Kündigungsversand**
 
@@ -181,6 +182,7 @@ Alle drei Funktionen sind mit vertretbarem Aufwand machbar. Der Kontoabgleich br
 - Ablauf: Die App übergibt Vertragsart, Verbrauch, Postleitzahl und aktuellen Preis an Hermes oder Claude mit Websuche. Ergebnis sind zwei bis drei Alternativen mit Preis, Laufzeit, Quelle und Abrufdatum, gespeichert als Vergleichsangebot am Vertrag.
 - Grenzen: Vergleichsportale bieten Privatnutzern keine bekannten offenen Schnittstellen; die Ergebnisse sind deshalb Recherche mit Quellenangabe, kein verbindliches Angebot.
 - Ohne KI möglich: eigene Kennzahlen wie Preis je kWh im Vergleich zum Vorjahr oder Beitrag je 1.000 € Versicherungssumme.
+- **Entscheidung (17.11.2026, Marco):** Websuche ohne Vertragsdaten. Nach außen gehen nur Vertragsart, Postleitzahl, Verbrauch und aktueller Preis, nie Name, Vertragsnummer oder Anbieterkonto. Ergebnis: zwei bis drei Alternativen mit Quelle und Abrufdatum, die du bestätigst. Welcher Suchdienst bzw. welches Modell, wird vor der Umsetzung festgelegt.
 
 ## Benutzer und Rechte
 
@@ -243,6 +245,14 @@ Sechs Phasen, jede endet mit einem lauffähigen Stand auf Coolify. Erst die Fris
 4. **Integrationen:** Paperless (Upload, Verknüpfung, Vorschau), Radicale-Aufgaben, Fälligkeits-Endpunkt für n8n, Metabase-Views.
 5. **KI-Auslesen:** Modell-Adapter, Schema, Prüfmaske, Prüfset mit 10 Verträgen.
 6. **Stufe 2 bis 4:** Zählerstände und Verbrauch, Kündigungsschreiben, Optimierungshinweise; danach Kontoabgleich, Kündigungsversand, Tarifvergleich und MCP-Server.
+7. **Ausbau (eingeplant 17.11.2026, Reihenfolge mit Marco):**
+   1. **„Fällig am“ auslesen:** Das KI-Auslesen erkennt die Fälligkeit (Tag und Monat der ersten Zahlung im Jahr) und schlägt sie in Abgleich und „Aus Dokument anlegen“ vor.
+   2. **Vertragsseite überarbeiten:** Die Seite ist bei Vertragsdaten, Fristen und aktuellem Beitrag unübersichtlich geworden. Oben eine feste Kopfzeile mit Status, aktuellem Beitrag (Monat und Zahlweise), nächster Zahlung, nächster Frist mit Ampel und Entscheidung; darunter klar getrennte Blöcke „Laufzeit und Kündigung“, „Kosten“, „Vertragsdaten“, „Zusatzfelder“. Ansehen und Bearbeiten trennen. Handy zuerst.
+   3. **Anbieterdaten aus dem Dokument:** Das Auslesen erkennt Anschrift, Kündigungsanschrift, E-Mail, Telefon, Portal, IBAN und Gläubiger-ID des Anbieters und schlägt sie für die Stammdaten vor (nur leere Felder vorausgewählt, Abweichungen nie).
+   4. **Monatliche Mail:** Einmal im Monat über n8n an Marco und Anna, je Empfänger nur sichtbare Verträge: große Zahlungen der nächsten 6 Wochen (ab Schwellwert), Fristen und offene Entscheidungen der nächsten 60 Tage, neue Sparhinweise und fehlende Angaben.
+   5. **Notfall-Übersicht:** PDF für den Notfallordner: alle laufenden Verträge je Person mit Anbieter, Vertrags- und Kundennummer, Kontaktweg, Kündigungsweg, Beitrag und Frist; dazu Hinweise, wo Dokumente und Zugänge liegen. Keine Passwörter.
+   6. **Tarifvergleich:** Siehe Stufe 4, Websuche ohne Vertragsdaten.
+   7. **MCP-Server:** Siehe Stufe 4, nur lesend.
 
 **Start-Prompt für die erste Sitzung** (diese Spezifikation als `SPEC.md` ins Repo legen):
 
