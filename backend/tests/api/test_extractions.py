@@ -15,6 +15,7 @@ Vertragsnummer: 5000236422
 Leasingrate monatlich inkl. MwSt. 497,71 EUR
 Vereinbarte Gesamtfahrleistung 50.000 km - Laufzeit 48 Monate
 Lastschrifteinzug gemäß SEPA-Lastschriftmandat, Mandatsreferenz: 5000236422
+Die Leasingrate ist jeweils am 05. eines Monats fällig, erstmals am 05.09.2022.
 """
 
 
@@ -31,6 +32,7 @@ GOOD = {
     "payment_frequency_months": field("1", "Leasingrate monatlich"),
     "mandate_reference": field("5000236422", "Mandatsreferenz: 5000236422"),
     "custom_fields.free_km": field("50000", "Gesamtfahrleistung 50.000 km"),
+    "payment_due_date": field("05.09.2022", "erstmals am 05.09.2022"),
 }
 
 
@@ -165,15 +167,27 @@ def test_apply_takes_over_chosen_fields(client, db, setup):
     res = client.post(
         f"/api/extractions/{extraction['id']}/apply",
         json={
-            "keys": ["contract_date", "price_amount", "custom_fields.free_km", "contract_number"],
+            "keys": [
+                "contract_date",
+                "price_amount",
+                "custom_fields.free_km",
+                "contract_number",
+                "payment_due_date",
+            ],
             "price_valid_from": "2026-11-01",
         },
     )
     assert res.status_code == 200, res.text
-    assert set(res.json()["changed"]) == {"contract_date", "price_amount", "custom_fields.free_km"}
+    assert set(res.json()["changed"]) == {
+        "contract_date",
+        "price_amount",
+        "custom_fields.free_km",
+        "payment_due_date",
+    }
 
     after = client.get(f"/api/contracts/{contract['id']}").json()
     assert after["contract_date"] == "2022-02-17"
+    assert after["payment_due_date"] == "2022-09-05"
     assert after["custom_fields"]["free_km"] == 50000
     assert after["custom_fields"]["rate"] == "584.42"  # not chosen, untouched
     newest = max(after["prices"], key=lambda p: p["valid_from"])

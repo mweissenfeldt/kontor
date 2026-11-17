@@ -53,7 +53,9 @@ COLUMNS = {
     "payment_frequency_months",
     "payment_method",
     "mandate_reference",
+    "payment_due_date",
 }
+DATE_COLUMNS = ("contract_date", "start_date", "payment_due_date")
 
 
 def extractors_from_settings(settings: Settings | None = None) -> list[Extractor]:
@@ -78,7 +80,7 @@ def current_values(db: Session, contract: Contract, today: date) -> dict[str, ob
     values: dict[str, object] = {key: getattr(contract, key) for key in COLUMNS}
     if contract.min_term_months == 0:
         values["min_term_months"] = None  # 0 is the form default, not a known value
-    for key in ("contract_date", "start_date"):
+    for key in DATE_COLUMNS:
         if values[key] is not None:
             values[key] = values[key].isoformat()
     for key in ("notice_unit",):
@@ -321,7 +323,7 @@ def apply(
             sources[key] = SOURCE
             continue
         if key in COLUMNS:
-            if key in ("contract_date", "start_date"):
+            if key in DATE_COLUMNS:
                 value = date.fromisoformat(str(value))
             elif key in (
                 "min_term_months",
@@ -408,7 +410,7 @@ INT_COLUMNS = ("min_term_months", "renewal_months", "notice_amount", "payment_fr
 
 def column_value(key: str, value: object) -> object:
     """Suggestion value converted for the contract column."""
-    if key in ("contract_date", "start_date"):
+    if key in DATE_COLUMNS:
         return date.fromisoformat(str(value))
     if key in INT_COLUMNS:
         return int(float(str(value)))

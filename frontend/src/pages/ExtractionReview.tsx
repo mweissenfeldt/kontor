@@ -31,7 +31,7 @@ const UNITS: Record<string, string> = {
   months: "Monate",
 };
 const MONEY_KEYS = new Set(["price_amount"]);
-const DATE_KEYS = new Set(["contract_date", "start_date"]);
+const DATE_KEYS = new Set(["contract_date", "start_date", "payment_due_date"]);
 
 export function show(
   field: ExtractionField,

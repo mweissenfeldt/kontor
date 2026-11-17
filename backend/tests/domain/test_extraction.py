@@ -309,3 +309,91 @@ def test_type_money_field_needs_its_name_in_the_quote():
     by_key = {s.key: s for s in parse_response(targets, data, text)}
     assert by_key["custom_fields.residual_value"].note == "Feldname steht nicht in der Fundstelle"
     assert by_key["custom_fields.rate"].note is None
+
+
+# --- payment due date ("Fällig am") -----------------------------------------------
+
+INSURANCE = """Versicherungsschein Nr. 123456
+Versicherungsbeginn 01.03.2023
+Hauptfälligkeit 01.03.
+Zahlungsweise jährlich, Beitrag 312,40 EUR
+"""
+
+
+def _by_key(data, document, targets=None):
+    return {s.key: s for s in parse_response(targets or targets_for([]), data, document)}
+
+
+def test_due_date_is_a_target():
+    due = next(t for t in targets_for([]) if t.key == "payment_due_date")
+    assert due.type == FieldType.DATE
+    assert due.label == "Fällig am"
+
+
+def test_due_date_without_year_takes_the_start_year():
+    data = {
+        "start_date": field_("01.03.2023", "Versicherungsbeginn 01.03.2023"),
+        "payment_due_date": field_("01.03.", "Hauptfälligkeit 01.03."),
+    }
+    due = _by_key(data, INSURANCE)["payment_due_date"]
+    assert due.value == "2023-03-01"
+    assert due.verified and due.note is None
+    assert due.confidence == 0.9
+
+
+def test_due_date_without_year_and_without_reference_takes_this_year():
+    from datetime import date
+
+    data = {"payment_due_date": field_("15.10.", "Hauptfälligkeit 15.10.")}
+    due = _by_key(data, "Hauptfälligkeit 15.10.")["payment_due_date"]
+    assert due.value == f"{date.today().year}-10-15"
+
+
+def test_due_date_with_full_date():
+    text = "Die erste Rate ist am 15.04.2023 fällig."
+    data = {"payment_due_date": field_("15.04.2023", "erste Rate ist am 15.04.2023 fällig")}
+    assert _by_key(data, text)["payment_due_date"].value == "2023-04-15"
+
+
+def test_due_date_must_be_in_the_quote():
+    data = {"payment_due_date": field_("01.03.", "Zahlungsweise jährlich")}
+    due = _by_key(data, INSURANCE)["payment_due_date"]
+    assert due.confidence == UNVERIFIED_CONFIDENCE
+    assert due.note is not None
+
+
+def test_due_dates_in_the_same_cycle_are_the_same():
+    targets = targets_for([])
+
+    def status(stored, suggested, every):
+        data = {"payment_due_date": field_(suggested, suggested)}
+        suggestions = parse_response(targets, data, suggested)
+        current = {"payment_due_date": stored, "payment_frequency_months": every}
+        diffs = {d.key: d.status for d in compare(targets, suggestions, current)}
+        return diffs["payment_due_date"]
+
+    assert status("2026-03-01", "01.03.2023", 12) == DiffStatus.SAME
+    assert status("2026-03-01", "01.04.2023", 12) == DiffStatus.DIFFERS
+    assert status("2026-01-15", "15.04.2023", 3) == DiffStatus.SAME
+    assert status("2026-01-15", "16.04.2023", 3) == DiffStatus.DIFFERS
+    assert status("2026-03-01", "01.03.2023", None) == DiffStatus.SAME
+
+
+def test_monthly_due_day_without_month():
+    text = (
+        "Lieferbeginn 01.01.2025. Monatlicher Abschlag 86,00 EUR, "
+        "fällig jeweils zum 15. eines Monats."
+    )
+    data = {
+        "start_date": field_("01.01.2025", "Lieferbeginn 01.01.2025"),
+        "payment_frequency_months": field_("1", "Monatlicher Abschlag"),
+        "payment_due_date": field_("15", "fällig jeweils zum 15. eines Monats"),
+    }
+    due = _by_key(data, text)["payment_due_date"]
+    assert due.value == "2025-01-15"
+    assert due.note is None and due.confidence == 0.9
+
+
+def test_bare_day_without_month_wording_is_ignored():
+    data = {"payment_due_date": field_("15", "Kündigungsfrist 15 Tage")}
+    assert _by_key(data, "Kündigungsfrist 15 Tage")["payment_due_date"].value is None

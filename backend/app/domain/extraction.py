@@ -25,8 +25,9 @@ from enum import StrEnum
 
 from app.domain.custom_fields import FieldDefinition, FieldType
 
-PROMPT_VERSION = "2026-11-10.2"
+PROMPT_VERSION = "2026-11-17.1"
 CUSTOM_PREFIX = "custom_fields."
+DUE_KEY = "payment_due_date"
 
 # Confidence is capped at this value when the quoted source cannot be found.
 UNVERIFIED_CONFIDENCE = 0.3
@@ -97,6 +98,14 @@ BASE_TARGETS: tuple[Target, ...] = (
         "Abstand der Zahlungen in Monaten: 1 monatlich, 3 vierteljährlich, 12 jährlich",
     ),
     Target(
+        DUE_KEY,
+        "Fällig am",
+        FieldType.DATE,
+        "Tag, an dem eine Zahlung fällig ist, z. B. Hauptfälligkeit „01.03.“ oder "
+        "„erste Rate am 15.04.2023“; bei monatlicher Zahlung leer lassen, "
+        "wenn kein Tag genannt ist",
+    ),
+    Target(
         "payment_method",
         "Zahlungsweg",
         FieldType.TEXT,
@@ -158,6 +167,7 @@ _KEYWORDS = (
     "jahr",
     "datum",
     "verläng",
+    "fällig",
 )
 
 
@@ -314,6 +324,46 @@ def parse_date(raw: str) -> str | None:
         return None
 
 
+def _day_month(raw: str) -> tuple[int, int] | None:
+    """Day and month of a date written without year ("01.03." or "1.3.")."""
+    m = re.search(r"(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.(?!\s?\d)", raw)
+    if not m:
+        return None
+    day, month = int(m.group(1)), int(m.group(2))
+    return (day, month) if 1 <= month <= 12 and 1 <= day <= 31 else None
+
+
+def _due_without_year(raw: str, reference_year: int) -> str | None:
+    found = _day_month(raw)
+    if found is None:
+        return None
+    day, month = found
+    try:
+        return date(reference_year, month, day).isoformat()
+    except ValueError:
+        return None
+
+
+_MONTHLY_DAY = re.compile(r"(?<![\d.])(\d{1,2})\.?\s+(?:eines|jedes|des)\s+(?:kalender)?monats")
+
+
+def _monthly_day(quote: str | None) -> int | None:
+    """Day of a monthly due date ("zum 15. eines Monats")."""
+    m = _MONTHLY_DAY.search((quote or "").lower())
+    return int(m.group(1)) if m and 1 <= int(m.group(1)) <= 28 else None
+
+
+def _reference_date(targets: list[Target], data: dict) -> date:
+    """Anchor for a due date given without year: contract start, else contract date, else now."""
+    keys = {t.key for t in targets}
+    for key in ("start_date", "contract_date"):
+        item = data.get(key)
+        raw = item.get("value") if isinstance(item, dict) else item
+        if key in keys and raw and (parsed := parse_date(str(raw))):
+            return date.fromisoformat(parsed)
+    return date.today()
+
+
 def parse_money(raw: str) -> str | None:
     m = re.search(r"-?\d[\d.,]*", raw.replace(" ", ""))
     if not m:
@@ -410,6 +460,12 @@ def parse_response(targets: list[Target], data: dict, document: str) -> list[Sug
             item = {"value": item}
         raw = item.get("value")
         value = parse_value(target, raw)
+        if target.key == DUE_KEY and value is None and raw:
+            # "Hauptfälligkeit 01.03." has no year; any year of the cycle anchors the plan.
+            reference = _reference_date(targets, data)
+            value = _due_without_year(str(raw), reference.year)
+            if value is None and (day := _monthly_day(item.get("source_text"))):
+                value = date(reference.year, reference.month, day).isoformat()
         quote = item.get("source_text")
         if target.key == "payment_frequency_months" and quote:
             # Small models mix up "12" and "monatlich"; the quoted words are the evidence.
@@ -474,6 +530,13 @@ def quote_problem(target: Target, value: object, quote: str | None) -> str | Non
     """
     if not quote:
         return None
+    if target.key == DUE_KEY:
+        due = date.fromisoformat(str(value))
+        if str(value) in _dates_in(quote) or _day_month(quote) == (due.day, due.month):
+            return None
+        if _monthly_day(quote) == due.day:
+            return None
+        return VALUE_NOT_IN_QUOTE
     if target.type == FieldType.DATE and str(value) not in _dates_in(quote):
         return VALUE_NOT_IN_QUOTE
     if target.type == FieldType.MONEY:
@@ -571,10 +634,24 @@ def _same(target: Target, a: object, b: object) -> bool:
     return alnum(left) == alnum(right) and bool(alnum(left))
 
 
+def _same_due(a: object, b: object, every_months: int) -> bool:
+    """Two due dates of the same payment cycle (01.03.2023 and 01.03.2026, yearly)."""
+    left, right = parse_date(str(a)), parse_date(str(b))
+    if left is None or right is None:
+        return False
+    x, y = date.fromisoformat(left), date.fromisoformat(right)
+    months = (x.year - y.year) * 12 + x.month - y.month
+    return x.day == y.day and months % max(every_months, 1) == 0
+
+
 def compare(
     targets: list[Target], suggestions: list[Suggestion], current: dict[str, object]
 ) -> list[FieldDiff]:
     by_key = {s.key: s for s in suggestions}
+    try:
+        every = int(current.get("payment_frequency_months") or 12)
+    except (TypeError, ValueError):
+        every = 12
     diffs = []
     for target in targets:
         suggestion = by_key[target.key]
@@ -585,7 +662,11 @@ def compare(
             status = DiffStatus.EMPTY if stored is None else DiffStatus.ONLY_KONTOR
         elif stored is None:
             status = DiffStatus.NEW
-        elif _same(target, stored, suggestion.value):
+        elif (
+            _same_due(stored, suggestion.value, every)
+            if target.key == DUE_KEY
+            else _same(target, stored, suggestion.value)
+        ):
             status = DiffStatus.SAME
         else:
             status = DiffStatus.DIFFERS

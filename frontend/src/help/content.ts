@@ -184,6 +184,7 @@ export const TOPICS: HelpTopic[] = [
           "„Weicht ab“: Kontor und Dokument nennen verschiedene Werte. Prüfe, welcher aktuell ist; ein alter Vertrag kann überholt sein. Nichts davon ist vorausgewählt.",
           "„Neu aus dem Dokument“: In Kontor noch leer. Sichere Werte sind vorausgewählt.",
           "„unsicher“ mit Hinweis heißt: genau hinsehen. „im Text zeigen“ springt zur Stelle im Dokument.",
+          "„Fällig am“ liest Kontor aus Angaben wie „Hauptfälligkeit 01.03.“, „erste Rate am 15.04.2023“ oder „zum 15. eines Monats“. Steht kein Jahr dabei, nimmt Kontor das Jahr des Vertragsbeginns; für den Zahlungsplan zählt nur Tag und Monat. Ein Datum aus einem anderen Jahr im selben Rhythmus gilt als „Stimmt überein“.",
           "Übernommen wird nur, was angehakt ist. Jede Übernahme steht im Verlauf.",
         ],
       },
@@ -227,6 +228,7 @@ export const TOPICS: HelpTopic[] = [
         points: [
           "Dokument links im Eingang wählen. Kontor bestimmt die Vertragsart und liest die Angaben; auf dem eigenen Server dauert das zwei bis vier Minuten.",
           "Titel, Vertragsart und Vertragsnehmer sind vorbelegt; alles lässt sich ändern. Wählst du eine andere Art, liest „Zusatzfelder für diese Art lesen“ deren Felder nach.",
+          "Zu den Angaben gehört auch „Fällig am“, wenn das Dokument einen Zahltag nennt (etwa die Hauptfälligkeit einer Versicherung). So steht die Zahlung gleich im richtigen Monat der Liquiditätsvorschau.",
           "Sichere, belegte Werte sind angehakt. „unsicher“ mit Hinweis heißt: genau hinsehen, „im Text zeigen“ zeigt die Stelle.",
           "„Vertrag anlegen“ öffnet danach den neuen Vertrag. Was fehlt, ergänzt du dort.",
         ],
