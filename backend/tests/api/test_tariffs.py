@@ -112,3 +112,15 @@ def test_without_hermes(client, env):
     client.app.dependency_overrides[get_hermes] = lambda: None
     assert not client.get(f"/api/contracts/{contract['id']}/tariffs").json()["available"]
     assert client.post(f"/api/contracts/{contract['id']}/tariffs", json={}).status_code == 503
+
+
+def test_yearly_consumption_can_be_given(client, env):
+    hermes, contract, _, _ = env
+    res = client.post(
+        f"/api/contracts/{contract['id']}/tariffs", json={"postcode": "22395", "yearly_kwh": 9200}
+    )
+    assert res.status_code == 202, res.text
+    assert "9200 kWh" in hermes.prompts[0]
+    assert res.json()["query"]["yearly_kwh"] == 9200
+    bad = client.post(f"/api/contracts/{contract['id']}/tariffs", json={"yearly_kwh": 5})
+    assert bad.status_code == 422

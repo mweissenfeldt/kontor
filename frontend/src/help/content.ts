@@ -176,7 +176,7 @@ export const TOPICS: HelpTopic[] = [
           "Termine: Kündigungstag und eigene Termine wie TÜV, Wartung oder Ende einer Preisgarantie.",
           "Verlauf: wer wann was geändert hat.",
           "Dokumente: PDFs hochladen oder aus Paperless verknüpfen. „Mit Vertrag abgleichen“ liest das Dokument und zeigt, wo es von den Angaben in Kontor abweicht.",
-          "Tarifvergleich: Hermes sucht im Web zwei bis drei günstigere Tarife mit Quelle. Vorher siehst du genau, welche Angaben Kontor schickt (Vertragsart, PLZ, Verbrauch, Preis; kein Name, keine Vertragsnummer). Eine Suche dauert etwa fünf Minuten und kostet über Claude einige Dollar, deshalb startet sie nur auf Knopfdruck und nur durch Verwalter. Das Ergebnis ist Recherche, kein Angebot: vor einem Wechsel beim Anbieter prüfen.",
+          "Tarifvergleich: Hermes sucht im Web zwei bis drei günstigere Tarife mit Quelle. Vorher siehst du genau, welche Angaben Kontor schickt (Vertragsart, PLZ, Verbrauch, Preis; kein Name, keine Vertragsnummer). Bei Strom und Gas ohne Zählerstände in Kontor trägst du den Jahresverbrauch von der letzten Abrechnung ein. Eine Suche dauert etwa fünf Minuten und kostet über Claude einige Dollar, deshalb startet sie nur auf Knopfdruck und nur durch Verwalter. Das Ergebnis ist Recherche, kein Angebot: vor einem Wechsel beim Anbieter prüfen.",
         ],
       },
       {

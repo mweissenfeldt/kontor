@@ -152,12 +152,16 @@ export function TariffTab({ contract }: { contract: Contract }) {
     refetchInterval: (q) => (q.state.data?.latest?.status === "running" ? 5000 : false),
   });
   const [postcode, setPostcode] = useState("");
+  const [kwh, setKwh] = useState("");
   useEffect(() => {
     if (data.data?.postcode && !postcode) setPostcode(data.data.postcode);
   }, [data.data, postcode]);
   const start = useMutation({
     mutationFn: () =>
-      post<Search>(`/contracts/${contract.id}/tariffs`, { postcode: postcode || null }),
+      post<Search>(`/contracts/${contract.id}/tariffs`, {
+        postcode: postcode || null,
+        yearly_kwh: kwh ? Number(kwh) : null,
+      }),
     onSuccess: () => client.invalidateQueries({ queryKey: key }),
   });
 
@@ -165,7 +169,12 @@ export function TariffTab({ contract }: { contract: Contract }) {
   if (data.error) return <ErrorText error={data.error} />;
   const t = data.data!;
   const latest = t.latest;
-  const preview = { ...t.preview, ...(postcode ? { postcode } : {}) };
+  const preview = {
+    ...t.preview,
+    ...(postcode ? { postcode } : {}),
+    ...(kwh ? { yearly_kwh: Number(kwh) } : {}),
+  };
+  const energy = ["Strom", "Gas", "Fernwärme"].includes(String(t.preview.contract_type));
   if (!postcode) delete (preview as Record<string, unknown>).postcode;
   const running = latest?.status === "running";
 
@@ -195,6 +204,14 @@ export function TariffTab({ contract }: { contract: Contract }) {
                   onChange={(v) => setPostcode((v ?? "").replace(/\D/g, "").slice(0, 5))}
                   hint="Vorschlag aus der Absenderanschrift; leer lassen, wenn die PLZ keine Rolle spielt"
                 />
+                {energy && !t.preview.yearly_kwh && (
+                  <TextInput
+                    label="Jahresverbrauch in kWh"
+                    value={kwh}
+                    onChange={(v) => setKwh((v ?? "").replace(/\D/g, "").slice(0, 6))}
+                    hint="Von der letzten Jahresabrechnung. Kontor hat für diesen Vertrag keine Zählerstände."
+                  />
+                )}
                 <Button disabled={running || start.isPending} onClick={() => start.mutate()} className="gap-2">
                   <Search className="h-4 w-4" strokeWidth={2} />
                   Alternativen suchen

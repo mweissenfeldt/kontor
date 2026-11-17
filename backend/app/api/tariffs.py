@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
@@ -57,6 +58,8 @@ class TariffsOut(BaseModel):
 
 class StartIn(BaseModel):
     postcode: str | None = Field(default=None, pattern=r"^\d{5}$")
+    # Yearly consumption from the last bill, when Kontor has no meter readings.
+    yearly_kwh: int | None = Field(default=None, ge=100, le=200_000)
 
 
 def _out(search: TariffSearch | None) -> SearchOut | None:
@@ -126,6 +129,8 @@ def start_search(
         running.status = ExtractionStatus.FAILED
         running.error = "Abgebrochen (Server wurde neu gestartet)"
     query = service.query_for(db, contract, data.postcode, date.today())
+    if data.yearly_kwh:
+        query = replace(query, yearly_kwh=Decimal(data.yearly_kwh))
     search = service.start(db, user.id, contract, query, date.today())
     db.commit()
     background.add_task(_run, factory, search.id, hermes)
