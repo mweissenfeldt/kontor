@@ -408,6 +408,31 @@ export const TOPICS: HelpTopic[] = [
     ],
   },
   {
+    key: "emergency",
+    title: "Stammdaten: Notfall",
+    route: "/stammdaten?reiter=emergency",
+    summary: "Eine Übersicht aller Verträge für den Notfallordner, als PDF zum Ausdrucken.",
+    sections: [
+      {
+        heading: "Wozu",
+        points: [
+          "Wenn jemand im Haushalt ausfällt, muss ein anderer schnell wissen, welche Verträge es gibt, was sie kosten und wie man sie kündigt. Die Notfall-Übersicht fasst das auf Papier zusammen.",
+          "Drin stehen alle laufenden und gekündigten Verträge, die du in Kontor siehst, sortiert nach Vertragsnehmer: Anbieter, Vertrags- und Kundennummer, Beitrag mit Zahlweg, Mandatsreferenz, Kontakt des Anbieters, Kündigungstag und wohin die Kündigung geht.",
+          "Vorne stehen eure „Hinweise für den Notfall“ und wo die Daten liegen (Kontor, Paperless).",
+        ],
+      },
+      {
+        heading: "So geht's",
+        points: [
+          "„PDF herunterladen“, ausdrucken, in den Notfallordner legen. Nach größeren Änderungen neu ausdrucken; das Datum steht auf jeder Seite.",
+          "„Hinweise für den Notfall“: kurz aufschreiben, wo der Ordner steht, wo das 1Password-Notfall-Kit liegt, wer Vollmachten hat und wen man zuerst anruft. Ändern dürfen nur Verwalter.",
+          "Keine Passwörter, PINs oder TANs eintragen. Kontor speichert keine, und das Papier liegt offen im Ordner.",
+          "Kontakt und Kündigungsanschrift kommen aus Stammdaten → Anbieter. Fehlen sie, hilft „Mit Vertrag abgleichen“ am Vertrag: Kontor schlägt sie aus dem Dokument vor.",
+        ],
+      },
+    ],
+  },
+  {
     key: "rules",
     title: "Stammdaten: Prüfregeln",
     route: "/stammdaten?reiter=rules",
@@ -527,7 +552,8 @@ export function topicFor(pathname: string, search: string): HelpTopic | undefine
   else if (pathname.startsWith("/verbrauch")) key = "consumption";
   else if (pathname.startsWith("/steuern")) key = "tax";
   else if (pathname.startsWith("/stammdaten"))
-    key = tab === "types" || tab === "areas" || tab === "rules" ? tab : "masterdata";
+    key =
+      tab === "types" || tab === "areas" || tab === "rules" || tab === "emergency" ? tab : "masterdata";
   else if (pathname.startsWith("/wallos")) key = "wallos";
   else if (pathname.startsWith("/kontoabgleich")) key = "bank";
   else if (pathname.startsWith("/hilfe")) return undefined;

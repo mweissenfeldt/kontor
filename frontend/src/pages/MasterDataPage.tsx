@@ -10,9 +10,10 @@ import { useObjects, usePersons, useProviders } from "../queries";
 import { MEDIUM_LABELS, OBJECT_KIND_LABELS } from "../types";
 import { AreasPanel } from "./AreasPanel";
 import { CheckRulesPanel } from "./CheckRulesPanel";
+import { EmergencyPanel } from "./EmergencyPanel";
 import { ContractTypesPanel } from "./ContractTypesPanel";
 
-type Tab = "persons" | "providers" | "objects" | "types" | "areas" | "rules";
+type Tab = "persons" | "providers" | "objects" | "types" | "areas" | "rules" | "emergency";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "persons", label: "Personen" },
@@ -21,9 +22,10 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "types", label: "Vertragsarten" },
   { id: "areas", label: "Bereiche" },
   { id: "rules", label: "Prüfregeln" },
+  { id: "emergency", label: "Notfall" },
 ];
 
-type ItemTab = Exclude<Tab, "types" | "areas" | "rules">;
+type ItemTab = Exclude<Tab, "types" | "areas" | "rules" | "emergency">;
 
 interface FieldSpec {
   key: string;
@@ -73,12 +75,14 @@ export function MasterDataPage({ session }: { session: Session }) {
   const tab = (TABS.some((t) => t.id === params.get("reiter")) ? params.get("reiter") : "persons") as Tab;
   const setTab = (id: Tab) => setParams(id === "persons" ? {} : { reiter: id }, { replace: true });
   const queries = { persons: usePersons(), providers: useProviders(), objects: useObjects() };
-  const items = (tab === "types" || tab === "areas" || tab === "rules" ? [] : (queries[tab].data ?? [])) as unknown as Item[];
+  const items = (
+    tab === "types" || tab === "areas" || tab === "rules" || tab === "emergency" ? [] : (queries[tab].data ?? [])
+  ) as unknown as Item[];
   const canWrite = session.user.role !== "restricted";
 
   return (
     <>
-      <PageTitle description="Wer Verträge hat, mit wem sie bestehen, worauf sie sich beziehen und welche Vertragsarten es gibt und welche Prüfregeln gelten.">
+      <PageTitle description="Wer Verträge hat, mit wem sie bestehen, worauf sie sich beziehen und welche Vertragsarten es gibt, welche Prüfregeln gelten und was im Notfall wichtig ist.">
         Stammdaten
       </PageTitle>
       <div className="mb-4 flex flex-wrap gap-2">
@@ -103,6 +107,10 @@ export function MasterDataPage({ session }: { session: Session }) {
           <AreasPanel isAdmin={session.user.role === "admin"} />
         ) : tab === "rules" ? (
           <CheckRulesPanel isAdmin={session.user.role === "admin"} />
+        ) : tab === "emergency" ? (
+          <div className="space-y-4 lg:col-span-2">
+            <EmergencyPanel isAdmin={session.user.role === "admin"} />
+          </div>
         ) : (
           <ItemList
             key={tab}

@@ -124,6 +124,8 @@ COLUMNS: dict[str, str] = {
     "household.name": "Anzeigename des Haushalts",
     "household.currency": "Standardwährung (ISO 4217)",
     "household.sender_address": "Absenderanschrift für Schreiben (z. B. Kündigungen)",
+    "household.emergency_notes": "Hinweise für den Notfall (wo Ordner, Zugänge, Dokumente liegen), "
+    "stehen vorne in der Notfall-Übersicht; keine Passwörter",
     "user_account.email": "Anmelde-E-Mail, eindeutig, klein geschrieben",
     "user_account.name": "Anzeigename",
     "user_account.role": "Rolle: Verwalter, Mitglied, Eingeschränkt",

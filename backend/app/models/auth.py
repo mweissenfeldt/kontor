@@ -30,6 +30,8 @@ class Household(IdMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(200))
     currency: Mapped[str] = mapped_column(String(3), default="EUR")
     sender_address: Mapped[str | None] = mapped_column(Text)
+    # Free text for the emergency overview: where folders, access and documents are.
+    emergency_notes: Mapped[str | None] = mapped_column(Text)
 
 
 class User(IdMixin, TimestampMixin, HouseholdMixin, Base):
