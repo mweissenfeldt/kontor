@@ -20,6 +20,7 @@ from app.api import (
     optimizations,
     payments,
     planning,
+    tariffs,
     tax,
     users,
     views,
@@ -60,6 +61,7 @@ app.include_router(banking.router)
 app.include_router(tax.router)
 app.include_router(optimizations.router)
 app.include_router(emergency.router)
+app.include_router(tariffs.router)
 
 
 @app.get("/api/health")

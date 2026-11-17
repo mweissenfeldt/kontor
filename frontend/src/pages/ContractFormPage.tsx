@@ -10,6 +10,7 @@ import { TrafficLight } from "../components/TrafficLight";
 import { Button, ErrorText } from "../components/ui";
 import { DeadlinesTab, DecisionBox, HistoryTab, PricesTab } from "./ContractTabs";
 import { DocumentsTab } from "./DocumentsTab";
+import { TariffTab } from "./TariffTab";
 import { ContractDetails, KeyFacts, nextStep, type Section } from "./ContractOverview";
 import { useContract, useContractTypes, useObjects, usePersons, useProviders } from "../queries";
 import {
@@ -43,7 +44,7 @@ const FREQUENCIES = [
   { value: "12", label: "jährlich" },
 ];
 
-type Tab = "overview" | "prices" | "deadlines" | "history" | "documents";
+type Tab = "overview" | "prices" | "deadlines" | "history" | "documents" | "tariffs";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Überblick" },
@@ -51,6 +52,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "deadlines", label: "Termine" },
   { id: "history", label: "Verlauf" },
   { id: "documents", label: "Dokumente" },
+  { id: "tariffs", label: "Tarifvergleich" },
 ];
 
 function toInput(c: Contract): ContractInput {
@@ -253,6 +255,7 @@ export function ContractFormPage({ session }: { session: Session }) {
           {tab === "deadlines" && <DeadlinesTab contract={c} />}
           {tab === "history" && <HistoryTab contract={c} />}
           {tab === "documents" && <DocumentsTab contract={c} />}
+          {tab === "tariffs" && <TariffTab contract={c} />}
         </>
       )}
 

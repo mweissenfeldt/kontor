@@ -29,6 +29,7 @@ from app.models.contracts import (
     Provider,
     SavedView,
     SyncJob,
+    TariffSearch,
 )
 
 __all__ = [
@@ -45,6 +46,7 @@ __all__ = [
     "Decision",
     "Document",
     "Extraction",
+    "TariffSearch",
     "Household",
     "HouseholdObject",
     "LoginAttempt",

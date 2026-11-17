@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     ollama_model: str = "gemma3:4b"
     ollama_num_ctx: int = 8192
     ollama_text_budget: int = 12_000
+    # Tariff comparison: Hermes agent (OpenAI-compatible API server, web search).
+    hermes_url: str | None = None  # e.g. http://hermes:8642/v1
+    hermes_key: str | None = None
+    hermes_timeout_seconds: int = 600
     anthropic_api_key: str | None = None
     claude_model: str = "claude-opus-5-5"
 

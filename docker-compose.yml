@@ -29,6 +29,9 @@ services:
       KONTOR_ANTHROPIC_API_KEY: ${KONTOR_ANTHROPIC_API_KEY:-}
       KONTOR_CLAUDE_MODEL: ${KONTOR_CLAUDE_MODEL:-claude-opus-5-5}
       KONTOR_EXTRACTION_MODE: ${KONTOR_EXTRACTION_MODE:-auto}
+      # Tariff comparison (8.24): Hermes agent, OpenAI-compatible API server.
+      KONTOR_HERMES_URL: ${KONTOR_HERMES_URL:-http://hermes:8642/v1}
+      KONTOR_HERMES_KEY: ${KONTOR_HERMES_KEY:-}
     networks:
       app: {}
       paperless: {}
@@ -36,6 +39,7 @@ services:
       n8n:
         aliases: [kontor-backend]
       ollama: {}
+      hermes: {}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 10s
@@ -65,4 +69,8 @@ networks:
     external: true
   ollama:
     name: zp5jbtwdksdhvakp9cp6x33f
+    external: true
+  # Hermes agent (tariff comparison); the container answers as "hermes" there.
+  hermes:
+    name: vy8ojb8chdjht3ccmqcifp1r
     external: true

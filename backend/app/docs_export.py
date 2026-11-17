@@ -103,6 +103,10 @@ TABLES: dict[str, tuple[str, str]] = {
         "Dokumente und KI",
         "Ergebnis eines KI-Auslesens eines Dokuments, inkl. Rohantwort zur Nachvollziehbarkeit.",
     ),
+    "tariff_search": (
+        "Dokumente und KI",
+        "Tarifvergleich über Hermes (Websuche); gespeichert wird genau, was gesendet wurde.",
+    ),
     "meter_reading": ("Verbrauch", "Zählerstand eines Zähler-Objekts (Stufe 2)."),
     "bank_match": ("Kontoabgleich", "Zuordnung einer Bankbuchung zu einem Vertrag (Stufe 4)."),
     "sync_job": (
@@ -264,6 +268,16 @@ COLUMNS: dict[str, str] = {
     "sync_job.last_error": "Letzte Fehlermeldung",
     "sync_job.next_attempt_at": "Frühester nächster Versuch (UTC)",
     "sync_job.done_at": "Erledigt am (UTC); leer = offen",
+    "tariff_search.contract_id": "Vertrag, für den Alternativen gesucht wurden",
+    "tariff_search.status": "Stand: running (läuft), done (fertig), failed (fehlgeschlagen)",
+    "tariff_search.query": "Gesendete Angaben (JSON): nur Vertragsart, PLZ, Verbrauch, Preis",
+    "tariff_search.offers": "Gefundene Alternativen (JSON): Anbieter, Tarif, Preise, Laufzeit, "
+    "Preisgarantie, Quelle, Hinweis, Ersparnis",
+    "tariff_search.current_yearly": "Jahreskosten des aktuellen Vertrags zum Zeitpunkt der Suche",
+    "tariff_search.raw_response": "Rohantwort von Hermes",
+    "tariff_search.error": "Fehlermeldung, wenn die Suche fehlgeschlagen ist",
+    "tariff_search.started_by_id": "Konto, das die Suche gestartet hat",
+    "tariff_search.finished_at": "Ende der Suche",
     "extraction.document_id": "Dokument",
     "extraction.status": "Stand: running (läuft), done (fertig), failed (fehlgeschlagen)",
     "extraction.error": "Fehlermeldung, wenn das Auslesen fehlgeschlagen ist",

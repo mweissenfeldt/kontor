@@ -391,6 +391,29 @@ class Extraction(IdMixin, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class TariffSearch(IdMixin, HouseholdMixin, Base):
+    """Tariff comparison via Hermes (web research); `query` is exactly what was sent."""
+
+    __tablename__ = "tariff_search"
+
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[ExtractionStatus] = mapped_column(
+        str_enum(ExtractionStatus), default=ExtractionStatus.RUNNING
+    )
+    query: Mapped[dict] = mapped_column(JSONB, default=dict)
+    offers: Mapped[list] = mapped_column(JSONB, default=list)
+    current_yearly: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    raw_response: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    started_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class BankMatch(IdMixin, HouseholdMixin, Base):
     """Stage 4: bank transactions matched to contracts."""
 
