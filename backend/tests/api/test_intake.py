@@ -17,6 +17,7 @@ Leasingnehmer: Marco Weissenfeldt
 Leasingrate monatlich inkl. MwSt. 497,71 EUR
 Vereinbarte Gesamtfahrleistung 50.000 km - Laufzeit 48 Monate
 Lastschrifteinzug gemäß SEPA-Lastschriftmandat, Mandatsreferenz: 5000236422
+Kontakt: service@nordmark-autobank.example, Gläubiger-ID DE98ZZZ09999999999
 """
 
 ANSWER = {**GOOD, "contract_type": field("Leasing/Finanzierung", "Leasingvertrag vom 17.02.2022")}
@@ -108,7 +109,7 @@ def test_read_suggests_type_holder_and_type_fields(client, env):
     assert fields["contract_type"]["value"] == "Leasing/Finanzierung"
     assert fields["custom_fields.free_km"]["value"] == 50000
     assert all(f["status"] in ("new", "empty") for f in latest["fields"])
-    assert model.calls == 2  # general fields + type, then the type's own fields
+    assert model.calls == 3  # general fields + type, the type's own fields, provider data
     assert latest["holder_name"] == "Marco Weissenfeldt"
 
 
@@ -120,7 +121,7 @@ def test_given_type_skips_the_choice(client, env):
     leasing = _types(client)["Leasing/Finanzierung"]
     client.post(f"/api/documents/{doc['id']}/extractions", json={"contract_type_id": leasing})
     latest = client.get(f"/api/documents/{doc['id']}/extractions/latest").json()
-    assert model.calls == 1
+    assert model.calls == 2  # no type choice: the type's fields, then provider data
     fields = {f["key"]: f for f in latest["fields"]}
     assert fields["contract_type"]["value"] == "Leasing/Finanzierung"
 
@@ -244,3 +245,29 @@ def test_notice_unit_without_number_is_dropped(client, env):
     assert "notice_unit" not in contract["field_sources"] or (
         contract["field_sources"]["notice_unit"] != "document_confirmed"
     )
+
+
+def test_create_fills_only_empty_provider_fields(client, db, env):
+    from app.models import Provider
+
+    admin_household = db.query(Person).first().household_id
+    provider = Provider(household_id=admin_household, name="Nordmark Autobank", email="alt@nma.example")
+    db.add(provider)
+    db.commit()
+    _, models = env
+    models.append(FakeExtractor("ollama:test", ANSWER))
+    doc = client.post("/api/intake/link", json={"paperless_id": 41}).json()
+    client.post(f"/api/documents/{doc['id']}/extractions")
+    extraction = client.get(f"/api/documents/{doc['id']}/extractions/latest").json()
+    res = client.post(
+        f"/api/intake/{doc['id']}/contract",
+        json={
+            "extraction_id": extraction["id"],
+            "title": "Leasing",
+            "keys": ["provider_name", "provider.email", "provider.creditor_id"],
+        },
+    )
+    assert res.status_code == 201, res.text
+    db.refresh(provider)
+    assert provider.email == "alt@nma.example"  # kept: Stammdaten are not overwritten here
+    assert provider.creditor_id == "DE98ZZZ09999999999"

@@ -10,7 +10,15 @@ import { Button, EmptyState, ErrorText } from "../components/ui";
 import { useContractTypes, useIntegrationStatus, usePersons } from "../queries";
 import type { Extraction, ExtractionField, IntakeDocument, IntakeOverview } from "../types";
 import { NewContractTypeInline } from "./ContractTypesPanel";
-import { Group, modelName, preselected, Row, SourceText, useLatestExtraction } from "./ExtractionReview";
+import {
+  Group,
+  isProviderField,
+  modelName,
+  preselected,
+  Row,
+  SourceText,
+  useLatestExtraction,
+} from "./ExtractionReview";
 
 export const useIntake = (enabled = true) =>
   useQuery({
@@ -470,7 +478,7 @@ function CreateForm({
 
       {fields.length > 0 ? (
         <Group title="Aus dem Dokument" hint="Sichere, belegte Werte sind vorausgewählt. Nur angehakte Felder kommen in den Vertrag.">
-          {fields.map((f: ExtractionField) => (
+          {fields.filter((f) => !isProviderField(f)).map((f: ExtractionField) => (
             <Row
               key={f.key}
               field={f}
@@ -483,6 +491,27 @@ function CreateForm({
         </Group>
       ) : (
         <p className="text-sm text-muted">Das Modell hat keine Angaben gefunden. Du kannst den Vertrag trotzdem anlegen und die Angaben selbst eintragen.</p>
+      )}
+      {fields.some(isProviderField) && (
+        <Group
+          title="Anbieter-Stammdaten"
+          hint={
+            chosen.has("provider_name")
+              ? "Ergänzt beim Anbieter nur Angaben, die dort noch fehlen. Die IBAN prüfst du selbst: Im Vertrag steht oft dein eigenes Konto."
+              : "Wird nur übernommen, wenn oben der Anbieter angehakt ist."
+          }
+        >
+          {fields.filter(isProviderField).map((f: ExtractionField) => (
+            <Row
+              key={f.key}
+              field={f}
+              checked={chosen.has(f.key)}
+              onToggle={() => toggle(f.key)}
+              onShowSource={setQuote}
+              withCurrent={false}
+            />
+          ))}
+        </Group>
       )}
       {typeChanged && fields.some((f) => f.key.startsWith("custom_fields.")) && (
         <p className="text-xs text-muted">Die Zusatzfelder gehören zur vorgeschlagenen Art und werden nicht übernommen. Lies sie für die gewählte Art neu.</p>

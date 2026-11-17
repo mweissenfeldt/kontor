@@ -16,6 +16,7 @@ Leasingrate monatlich inkl. MwSt. 497,71 EUR
 Vereinbarte Gesamtfahrleistung 50.000 km - Laufzeit 48 Monate
 Lastschrifteinzug gemäß SEPA-Lastschriftmandat, Mandatsreferenz: 5000236422
 Die Leasingrate ist jeweils am 05. eines Monats fällig, erstmals am 05.09.2022.
+Kontakt: service@nordmark-autobank.example, Gläubiger-ID DE98ZZZ09999999999
 """
 
 
@@ -33,6 +34,8 @@ GOOD = {
     "mandate_reference": field("5000236422", "Mandatsreferenz: 5000236422"),
     "custom_fields.free_km": field("50000", "Gesamtfahrleistung 50.000 km"),
     "payment_due_date": field("05.09.2022", "erstmals am 05.09.2022"),
+    "provider.email": field("service@nordmark-autobank.example", "Kontakt: service@nordmark-autobank.example"),
+    "provider.creditor_id": field("DE98ZZZ09999999999", "Gläubiger-ID DE98ZZZ09999999999"),
 }
 
 
@@ -130,7 +133,8 @@ def test_falls_back_to_second_model(client, setup):
     client.post(f"/api/documents/{document.id}/extractions")
     latest = client.get(f"/api/documents/{document.id}/extractions/latest").json()
     assert latest["model"] == "claude:test"
-    assert ollama.calls == 1 and claude.calls == 1
+    # Contract fields and provider data each try Ollama first, then Claude.
+    assert ollama.calls == 2 and claude.calls == 2
 
 
 def test_thin_answer_asks_second_model(client, setup):
@@ -258,3 +262,67 @@ def test_stale_running_extraction_is_replaced(client, db, setup):
     db.refresh(stale)
     assert stale.status == "failed"
     assert client.get(f"/api/documents/{document.id}/extractions/latest").json()["status"] == "done"
+
+
+def test_apply_updates_provider_master_data(client, db, setup):
+    from app.models import Provider
+
+    models, contract, document = setup
+    provider = Provider(
+        household_id=document.household_id, name="Nordmark Autobank", email="alt@nma.example"
+    )
+    db.add(provider)
+    db.commit()
+    body = client.get(f"/api/contracts/{contract['id']}").json()
+    body["provider_id"] = str(provider.id)
+    client.put(f"/api/contracts/{contract['id']}", json=body)
+
+    models.append(FakeExtractor("ollama:test", GOOD))
+    client.post(f"/api/documents/{document.id}/extractions")
+    extraction = client.get(f"/api/documents/{document.id}/extractions/latest").json()
+    fields = {f["key"]: f for f in extraction["fields"]}
+    assert fields["provider.email"]["status"] == "differs"
+    assert fields["provider.email"]["current"] == "alt@nma.example"
+    assert fields["provider.creditor_id"]["status"] == "new"
+
+    res = client.post(
+        f"/api/extractions/{extraction['id']}/apply",
+        json={"keys": ["provider.email", "provider.creditor_id"]},
+    )
+    assert res.status_code == 200, res.text
+    assert set(res.json()["changed"]) == {"provider.email", "provider.creditor_id"}
+    db.refresh(provider)
+    assert provider.email == "service@nordmark-autobank.example"
+    assert provider.creditor_id == "DE98ZZZ09999999999"
+    logged = {a.field for a in db.query(AuditLog).filter(AuditLog.entity_id == provider.id)}
+    assert {"email", "creditor_id"} <= logged
+
+
+def test_provider_fields_need_a_provider(client, setup):
+    models, _, document = setup
+    models.append(FakeExtractor("ollama:test", GOOD))
+    client.post(f"/api/documents/{document.id}/extractions")
+    extraction = client.get(f"/api/documents/{document.id}/extractions/latest").json()
+    res = client.post(
+        f"/api/extractions/{extraction['id']}/apply", json={"keys": ["provider.email"]}
+    )
+    assert res.status_code == 422
+    assert "Anbieter" in res.json()["detail"]
+
+
+def test_provider_name_and_fields_together(client, db, setup):
+    from app.models import Contract, Provider
+
+    models, contract, document = setup
+    models.append(FakeExtractor("ollama:test", GOOD))
+    client.post(f"/api/documents/{document.id}/extractions")
+    extraction = client.get(f"/api/documents/{document.id}/extractions/latest").json()
+    res = client.post(
+        f"/api/extractions/{extraction['id']}/apply",
+        json={"keys": ["provider_name", "provider.email"]},
+    )
+    assert res.status_code == 200, res.text
+    row = db.get(Contract, contract["id"])
+    provider = db.get(Provider, row.provider_id)
+    assert provider.name == "Nordmark Autobank"
+    assert provider.email == "service@nordmark-autobank.example"

@@ -56,6 +56,16 @@ COLUMNS = {
     "payment_due_date",
 }
 DATE_COLUMNS = ("contract_date", "start_date", "payment_due_date")
+# Provider columns the model may suggest (Stammdaten, shared by all the provider's contracts).
+PROVIDER_FIELDS = (
+    "address",
+    "cancellation_address",
+    "email",
+    "phone",
+    "portal_url",
+    "iban",
+    "creditor_id",
+)
 
 
 def extractors_from_settings(settings: Settings | None = None) -> list[Extractor]:
@@ -88,6 +98,8 @@ def current_values(db: Session, contract: Contract, today: date) -> dict[str, ob
             values[key] = str(values[key])
     provider = db.get(Provider, contract.provider_id) if contract.provider_id else None
     values["provider_name"] = provider.name if provider else None
+    for field in PROVIDER_FIELDS:
+        values[ex.PROVIDER_PREFIX + field] = getattr(provider, field) if provider else None
     price = _fixed_price(contract, today)
     values["price_amount"] = str(price.amount.quantize(Decimal("0.01"))) if price else None
     for key, value in (contract.custom_fields or {}).items():
@@ -173,6 +185,17 @@ def _ask(
     return best[0], best[1].model, best[1].raw
 
 
+def _provider_pass(
+    extractors: list[Extractor], text: str, type_name: str | None, threshold: float
+) -> tuple[list[ex.Suggestion], str | None, str | None]:
+    """Provider master data in a short pass of its own; a failure keeps the rest."""
+    try:
+        return _ask(extractors, list(ex.PROVIDER_TARGETS), text, type_name, threshold)
+    except ModelError as exc:
+        log.warning("extraction, provider pass: %s", exc)
+        return [], None, None
+
+
 def _fixed(key: str, label: str, value: str, note: str) -> ex.Suggestion:
     """A value Kontor knows without the model (given type, matched person)."""
     return ex.Suggestion(key, label, value, None, None, 1.0, True, note)
@@ -208,7 +231,11 @@ def run(
         if contract is not None:
             targets, ctype = targets_for_extraction(db, extraction, document, contract)
             suggestions, model, raw = _ask(
-                extractors, targets, text, ctype.name if ctype else None, threshold
+                extractors,
+                [t for t in targets if not ex.is_provider(t)],
+                text,
+                ctype.name if ctype else None,
+                threshold,
             )
             models.append(model)
             raws.append(raw)
@@ -218,7 +245,11 @@ def run(
             if given is not None:
                 suggestions = [_fixed(ex.TYPE_KEY, "Vertragsart", given.name, "vorgegeben")]
                 found, model, raw = _ask(
-                    extractors, _type_targets(given), text, given.name, threshold
+                    extractors,
+                    [t for t in _type_targets(given) if not ex.is_provider(t)],
+                    text,
+                    given.name,
+                    threshold,
                 )
                 suggestions += found
                 models.append(model)
@@ -229,7 +260,11 @@ def run(
                 models.append(model)
                 raws.append(raw)
                 ctype = ex.type_from(suggestions, types)
-                extra = _type_targets(ctype)[len(ex.BASE_TARGETS) :] if ctype else []
+                extra = [
+                    t
+                    for t in (_type_targets(ctype) if ctype else [])
+                    if t.key.startswith(ex.CUSTOM_PREFIX)
+                ]
                 if extra:
                     try:
                         found, model, raw = _ask(extractors, extra, text, ctype.name, threshold)
@@ -241,10 +276,18 @@ def run(
             # Type dates come from the second pass; check them against the first pass's dates.
             chosen_type = given or ex.type_from(suggestions, types)
             suggestions = ex.check_dates(_type_targets(chosen_type), suggestions)
+            ctype = chosen_type
             persons = db.scalars(select(Person).where(Person.household_id == document.household_id))
             name = ex.match_person(text, [p.name for p in persons])
             if name:
                 suggestions.append(_fixed(HOLDER_KEY, "Vertragsnehmer", name, "Name im Dokument"))
+        found, model, raw = _provider_pass(
+            extractors, text, ctype.name if ctype else None, threshold
+        )
+        suggestions += found
+        if model:
+            models.append(model)
+            raws.append(raw)
         extraction.model = " + ".join(dict.fromkeys(models))[:100]
         extraction.raw_response = "\n---\n".join(raws)
         extraction.suggested_fields = {s.key: s.to_json() for s in suggestions}
@@ -318,7 +361,14 @@ def apply(
         k: by_key[k].suggestion.value for k in keys if by_key[k].suggestion.value is not None
     }
 
+    provider_values = {
+        k.removeprefix(ex.PROVIDER_PREFIX): v
+        for k, v in suggested.items()
+        if k.startswith(ex.PROVIDER_PREFIX) and by_key[k].status != ex.DiffStatus.SAME
+    }
     for key, value in suggested.items():
+        if key.startswith(ex.PROVIDER_PREFIX):
+            continue  # after the loop, once the provider is known
         if by_key[key].status == ex.DiffStatus.SAME:
             sources[key] = SOURCE
             continue
@@ -383,6 +433,13 @@ def apply(
         sources[key] = SOURCE
         changed.append(key)
 
+    if provider_values:
+        provider = db.get(Provider, contract.provider_id) if contract.provider_id else None
+        if provider is None:
+            raise ApplyError("Anbieterdaten brauchen einen Anbieter am Vertrag")
+        update_provider(db, user, provider, provider_values, only_empty=False)
+        changed += [ex.PROVIDER_PREFIX + k for k in provider_values]
+
     if custom_changed:
         contract_type = db.get(ContractType, contract.contract_type_id)
         definitions = [
@@ -403,6 +460,28 @@ def apply(
     extraction.accepted_by_id = user.id
     extraction.accepted_at = datetime.now(UTC)
     return changed
+
+
+def update_provider(
+    db: Session, user: User, provider: Provider, values: dict[str, object], only_empty: bool
+) -> list[str]:
+    """Write provider master data read from a document; returns the changed fields.
+
+    `only_empty` keeps stored values (new contract from a document: the review
+    compared against nothing, so an existing provider must not be overwritten).
+    """
+    before, after = {}, {}
+    for field, value in values.items():
+        if field not in PROVIDER_FIELDS or value in (None, ""):
+            continue
+        current = getattr(provider, field)
+        if current == value or (only_empty and current not in (None, "")):
+            continue
+        before[field], after[field] = current, value
+        setattr(provider, field, value)
+    if after:
+        svc.audit(db, user.household_id, user.id, "provider", provider.id, before, after)
+    return list(after)
 
 
 INT_COLUMNS = ("min_term_months", "renewal_months", "notice_amount", "payment_frequency_months")

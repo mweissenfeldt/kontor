@@ -85,7 +85,11 @@ function dueWords(contract: Contract): string | null {
 export function nextStep(contract: Contract): string {
   const d = contract.deadline;
   const rare = (contract.payment_frequency_months ?? 1) > 1;
-  if (d.cancelled) return "Kündigungsbestätigung prüfen und in Paperless ablegen.";
+  if (contract.status === "ended") return "Nichts mehr zu tun, der Vertrag ist beendet.";
+  if (d.cancelled || contract.status === "cancelled")
+    return contract.cancellation_confirmed_on
+      ? "Nichts mehr zu tun. Prüfe nach dem Ende, ob keine Abbuchungen mehr kommen."
+      : "Kündigungsbestätigung prüfen und in Paperless ablegen.";
   if (d.not_cancellable)
     return "Nichts zu entscheiden. Die Zahlungen stehen in der Liquiditätsvorschau unter Kosten.";
   if (d.last_cancellation_day && contract.cost_of_inaction)
@@ -131,11 +135,15 @@ export function KeyFacts({ contract }: { contract: Contract }) {
   const amount = paymentAmount(contract);
   const light = LIGHT[d.traffic_light];
 
-  const deadline = d.cancelled
-    ? { main: `gekündigt zum ${formatDate(d.term_end)}`, sub: null }
-    : d.not_cancellable
-      ? { main: "nicht kündbar", sub: "Steuer oder Gebühr" }
-      : d.last_cancellation_day
+  const endsOn = contract.cancelled_to ?? d.term_end;
+  const deadline =
+    contract.status === "ended"
+      ? { main: "beendet", sub: endsOn ? `seit ${formatDate(endsOn)}` : null }
+      : d.cancelled || contract.status === "cancelled"
+        ? { main: "gekündigt", sub: endsOn ? `zum ${formatDate(endsOn)}` : null }
+        : d.not_cancellable
+          ? { main: "nicht kündbar", sub: "Steuer oder Gebühr" }
+          : d.last_cancellation_day
         ? {
             main: formatDate(d.last_cancellation_day),
             sub: [daysPhrase(d.days_left), d.term_end && `Laufzeit bis ${formatDate(d.term_end)}`]

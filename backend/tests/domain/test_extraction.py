@@ -223,7 +223,9 @@ def test_end_date_checked_against_start_date_too():
 def test_end_date_without_reference_dates_is_left_alone():
     targets = targets_for([{"key": "return_date", "type": "date", "label": "Rückgabedatum"}])
     data = {"custom_fields.return_date": field_("2023-03-01", "Rückgabe 01.03.2023")}
-    s = parse_response(targets, data, "Rückgabe 01.03.2023")[-1]
+    s = {x.key: x for x in parse_response(targets, data, "Rückgabe 01.03.2023")}[
+        "custom_fields.return_date"
+    ]
     assert s.note is None and s.confidence == 0.9
 
 
@@ -281,7 +283,7 @@ def test_computed_date_not_in_quote_is_flagged():
     targets = targets_for([{"key": "term_end", "type": "date", "label": "Laufzeitende"}])
     text = "Laufzeit des Kreditvertrags 48 Monate"
     data = {"custom_fields.term_end": field_("2026-08-17", "Laufzeit des Kreditvertrags 48 Monate")}
-    s = parse_response(targets, data, text)[-1]
+    s = {x.key: x for x in parse_response(targets, data, text)}["custom_fields.term_end"]
     assert s.confidence == UNVERIFIED_CONFIDENCE
     assert s.note == "Wert steht nicht in der Fundstelle"
 
@@ -397,3 +399,102 @@ def test_monthly_due_day_without_month():
 def test_bare_day_without_month_wording_is_ignored():
     data = {"payment_due_date": field_("15", "Kündigungsfrist 15 Tage")}
     assert _by_key(data, "Kündigungsfrist 15 Tage")["payment_due_date"].value is None
+
+
+# --- provider master data ---------------------------------------------------------
+
+PROVIDER_DOC = """seewind GmbH, Postfach 10 20 30, 20095 Hamburg
+Kündigungen bitte an: seewind GmbH, Kündigungsservice, Postfach 99, 20001 Hamburg
+E-Mail: Service@Seewind.example  Telefon 040 123456  www.seewind.example/kundenportal
+Gläubiger-Identifikationsnummer: DE98 ZZZ0 9999 9999 99
+Überweisungen an IBAN DE89 3704 0044 0532 0130 00
+"""
+
+
+def test_provider_fields_are_targets():
+    from app.domain.extraction import PROVIDER_PREFIX
+
+    keys = [t.key for t in targets_for([])]
+    from app.services.extraction import PROVIDER_FIELDS
+
+    for field in PROVIDER_FIELDS:
+        assert PROVIDER_PREFIX + field in keys
+
+
+def test_provider_values_are_normalised():
+    data = {
+        "provider.email": field_("Service@Seewind.example", "E-Mail: Service@Seewind.example"),
+        "provider.iban": field_("DE89 3704 0044 0532 0130 00", "IBAN DE89 3704 0044 0532 0130 00"),
+        "provider.creditor_id": field_(
+            "DE98 ZZZ0 9999 9999 99", "Gläubiger-Identifikationsnummer: DE98 ZZZ0 9999 9999 99"
+        ),
+        "provider.portal_url": field_("www.seewind.example/kundenportal", "www.seewind.example/kundenportal"),
+    }
+    by_key = _by_key(data, PROVIDER_DOC)
+    assert by_key["provider.email"].value == "service@seewind.example"
+    assert by_key["provider.iban"].value == "DE89370400440532013000"
+    assert by_key["provider.creditor_id"].value == "DE98ZZZ09999999999"
+    assert by_key["provider.creditor_id"].confidence == 0.9
+    assert by_key["provider.portal_url"].value == "https://www.seewind.example/kundenportal"
+
+
+def test_invalid_email_is_dropped():
+    data = {"provider.email": field_("Service at seewind", "E-Mail: Service@Seewind.example")}
+    assert _by_key(data, PROVIDER_DOC)["provider.email"].value is None
+
+
+def test_iban_with_wrong_check_digits_is_flagged():
+    text = "IBAN DE89 3704 0044 0532 0130 01"
+    data = {"provider.iban": field_("DE89 3704 0044 0532 0130 01", text)}
+    iban = _by_key(data, text)["provider.iban"]
+    assert iban.confidence == UNVERIFIED_CONFIDENCE
+    assert iban.note == "Prüfziffer stimmt nicht"
+
+
+def test_creditor_id_with_wrong_check_digits_is_flagged():
+    text = "Gläubiger-ID DE97ZZZ09999999999"
+    data = {"provider.creditor_id": field_("DE97ZZZ09999999999", text)}
+    cid = _by_key(data, text)["provider.creditor_id"]
+    assert cid.confidence == UNVERIFIED_CONFIDENCE
+    assert cid.note == "Prüfziffer stimmt nicht"
+
+
+def test_valid_iban_is_never_preselected():
+    """The document may show the customer's own account; a person has to look."""
+    data = {"provider.iban": field_("DE89370400440532013000", "IBAN DE89 3704 0044 0532 0130 00")}
+    iban = _by_key(data, PROVIDER_DOC)["provider.iban"]
+    assert iban.value == "DE89370400440532013000"
+    assert iban.confidence < 0.6
+    assert iban.note == "Prüfen: Konto des Anbieters, nicht dein eigenes?"
+
+
+def test_iban_must_be_in_the_quote():
+    data = {"provider.iban": field_("DE89370400440532013000", "Überweisungen an")}
+    iban = _by_key(data, PROVIDER_DOC)["provider.iban"]
+    assert iban.confidence == UNVERIFIED_CONFIDENCE
+    assert iban.note == "Wert steht nicht in der Fundstelle"
+
+
+def test_provider_address_compares_without_line_breaks():
+    targets = targets_for([])
+    data = {"provider.address": field_("seewind GmbH\nPostfach 10 20 30\n20095 Hamburg", "x")}
+    suggestions = parse_response(targets, data, PROVIDER_DOC)
+    current = {"provider.address": "seewind GmbH, Postfach 10 20 30, 20095 Hamburg"}
+    diffs = {d.key: d.status for d in compare(targets, suggestions, current)}
+    assert diffs["provider.address"] == DiffStatus.SAME
+
+
+def test_provider_fields_are_not_part_of_the_base_pass():
+    from app.domain.extraction import BASE_TARGETS, PROVIDER_PREFIX, PROVIDER_TARGETS
+
+    assert not any(t.key.startswith(PROVIDER_PREFIX) for t in BASE_TARGETS)
+    assert all(t.key.startswith(PROVIDER_PREFIX) for t in PROVIDER_TARGETS)
+    assert "DE98ZZZ" not in " ".join(t.hint for t in PROVIDER_TARGETS)  # no example to copy
+
+
+def test_mandate_reference_that_is_an_iban_is_flagged():
+    text = "Überweisungen bitte auf IBAN DE12 1405 2000 0000 1234 56"
+    data = {"mandate_reference": field_("DE12 1405 2000 0000 1234 56", text)}
+    mandate = _by_key(data, text)["mandate_reference"]
+    assert mandate.confidence == UNVERIFIED_CONFIDENCE
+    assert "IBAN" in mandate.note

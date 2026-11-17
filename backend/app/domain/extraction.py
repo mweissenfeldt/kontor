@@ -25,9 +25,10 @@ from enum import StrEnum
 
 from app.domain.custom_fields import FieldDefinition, FieldType
 
-PROMPT_VERSION = "2026-11-17.1"
+PROMPT_VERSION = "2026-11-17.2"
 CUSTOM_PREFIX = "custom_fields."
 DUE_KEY = "payment_due_date"
+PROVIDER_PREFIX = "provider."
 
 # Confidence is capped at this value when the quoted source cannot be found.
 UNVERIFIED_CONFIDENCE = 0.3
@@ -120,6 +121,51 @@ BASE_TARGETS: tuple[Target, ...] = (
     ),
 )
 
+# Provider master data (Stammdaten); the keys after the prefix are Provider columns.
+# Read in a pass of their own: a small model given all fields at once drops some
+# contract fields (start, due date) it finds reliably otherwise.
+PROVIDER_TARGETS: tuple[Target, ...] = (
+    Target(
+        PROVIDER_PREFIX + "address",
+        "Anschrift des Anbieters",
+        FieldType.TEXT,
+        "Postanschrift des Anbieters (Name, Straße oder Postfach, PLZ, Ort); "
+        "nicht die Anschrift des Kunden",
+    ),
+    Target(
+        PROVIDER_PREFIX + "cancellation_address",
+        "Kündigungsanschrift",
+        FieldType.TEXT,
+        "Anschrift für Kündigungen, nur wenn das Dokument eine eigene nennt",
+    ),
+    Target(
+        PROVIDER_PREFIX + "email",
+        "E-Mail des Anbieters",
+        FieldType.TEXT,
+        "E-Mail-Adresse des Anbieters für Kontakt oder Kündigung",
+    ),
+    Target(PROVIDER_PREFIX + "phone", "Telefon des Anbieters", FieldType.TEXT, "Servicenummer"),
+    Target(
+        PROVIDER_PREFIX + "portal_url",
+        "Kundenportal",
+        FieldType.TEXT,
+        "Web-Adresse des Kundenportals oder der Website des Anbieters",
+    ),
+    Target(
+        PROVIDER_PREFIX + "creditor_id",
+        "Gläubiger-ID",
+        FieldType.TEXT,
+        "Gläubiger-Identifikationsnummer für SEPA-Lastschriften (beginnt mit DE und enthält ZZZ); "
+        "leer lassen, wenn keine im Text steht",
+    ),
+    Target(
+        PROVIDER_PREFIX + "iban",
+        "IBAN des Anbieters",
+        FieldType.TEXT,
+        "Konto des Anbieters für Überweisungen; nicht das Konto des Kunden, von dem abgebucht wird",
+    ),
+)
+
 _UNIT_WORDS = {
     "tag": "days",
     "tage": "days",
@@ -168,11 +214,18 @@ _KEYWORDS = (
     "datum",
     "verläng",
     "fällig",
+    "iban",
+    "gläubiger",
+    "@",
+    "telefon",
+    "www",
+    "postfach",
+    "anschrift",
 )
 
 
 def targets_for(field_definitions: list[dict] | None) -> list[Target]:
-    """General fields plus the type-specific fields of the contract type."""
+    """General fields, the type-specific fields of the contract type, provider fields."""
     targets = list(BASE_TARGETS)
     for raw in field_definitions or []:
         definition = FieldDefinition.from_json(raw)
@@ -184,7 +237,11 @@ def targets_for(field_definitions: list[dict] | None) -> list[Target]:
         targets.append(
             Target(CUSTOM_PREFIX + definition.key, definition.label, field_type, hint, options)
         )
-    return targets
+    return targets + list(PROVIDER_TARGETS)
+
+
+def is_provider(target: Target) -> bool:
+    return target.key.startswith(PROVIDER_PREFIX)
 
 
 # --- text selection ---------------------------------------------------------------
@@ -364,6 +421,73 @@ def _reference_date(targets: list[Target], data: dict) -> date:
     return date.today()
 
 
+# --- provider master data ---------------------------------------------------------
+
+CHECK_DIGITS_WRONG = "Prüfziffer stimmt nicht"
+IBAN_REVIEW = "Prüfen: Konto des Anbieters, nicht dein eigenes?"
+# An IBAN in a contract is often the customer's own account (direct debit from …).
+IBAN_MAX_CONFIDENCE = 0.5
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def _mod97(text: str) -> int:
+    return int("".join(str(int(c, 36)) for c in text)) % 97
+
+
+def iban_valid(iban: str) -> bool:
+    if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban):
+        return False
+    return _mod97(iban[4:] + iban[:4]) == 1
+
+
+def creditor_id_valid(creditor_id: str) -> bool:
+    """SEPA creditor identifier: country, check digits, business code, national id."""
+    if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{1,28}", creditor_id):
+        return False
+    return _mod97(creditor_id[7:] + creditor_id[:4]) == 1
+
+
+def normalise_provider(key: str, value: str) -> str | None:
+    field = key.removeprefix(PROVIDER_PREFIX)
+    if field in ("iban", "creditor_id"):
+        return re.sub(r"\s", "", value).upper() or None
+    if field == "email":
+        m = _EMAIL.search(value)
+        return m.group(0).lower() if m else None
+    if field == "portal_url":
+        url = value.strip().rstrip(".,;")
+        if " " in url or "." not in url:
+            return None
+        return url if re.match(r"https?://", url) else "https://" + url
+    return value.strip() or None
+
+
+LOOKS_LIKE_IBAN = "Sieht aus wie eine IBAN, nicht wie eine Mandatsreferenz"
+
+
+def _looks_like_iban(value: str) -> bool:
+    return bool(re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", re.sub(r"\s", "", value).upper()))
+
+
+def _alnum(text: str) -> str:
+    return re.sub(r"[^0-9a-z]", "", text.lower())
+
+
+def provider_problem(key: str, value: str, quote: str | None) -> tuple[str, float] | None:
+    """(note, highest confidence) for a doubtful provider value, or None."""
+    field = key.removeprefix(PROVIDER_PREFIX)
+    if field not in ("iban", "creditor_id"):
+        return None
+    if quote and _alnum(value) not in _alnum(quote):
+        return VALUE_NOT_IN_QUOTE, UNVERIFIED_CONFIDENCE
+    valid = iban_valid(value) if field == "iban" else creditor_id_valid(value)
+    if not valid:
+        return CHECK_DIGITS_WRONG, UNVERIFIED_CONFIDENCE
+    if field == "iban":
+        return IBAN_REVIEW, IBAN_MAX_CONFIDENCE
+    return None
+
+
 def parse_money(raw: str) -> str | None:
     m = re.search(r"-?\d[\d.,]*", raw.replace(" ", ""))
     if not m:
@@ -466,6 +590,8 @@ def parse_response(targets: list[Target], data: dict, document: str) -> list[Sug
             value = _due_without_year(str(raw), reference.year)
             if value is None and (day := _monthly_day(item.get("source_text"))):
                 value = date(reference.year, reference.month, day).isoformat()
+        if target.key.startswith(PROVIDER_PREFIX) and value is not None:
+            value = normalise_provider(target.key, str(value))
         quote = item.get("source_text")
         if target.key == "payment_frequency_months" and quote:
             # Small models mix up "12" and "monatlich"; the quoted words are the evidence.
@@ -485,6 +611,14 @@ def parse_response(targets: list[Target], data: dict, document: str) -> list[Sug
         elif (problem := quote_problem(target, value, source)) is not None:
             confidence = min(confidence, UNVERIFIED_CONFIDENCE)
             note = problem
+        elif target.key == "mandate_reference" and _looks_like_iban(str(value)):
+            confidence = min(confidence, UNVERIFIED_CONFIDENCE)
+            note = LOOKS_LIKE_IBAN
+        elif target.key.startswith(PROVIDER_PREFIX) and (
+            flagged := provider_problem(target.key, str(value), source)
+        ):
+            note, cap = flagged
+            confidence = min(confidence, cap)
         result.append(
             Suggestion(
                 key=target.key,

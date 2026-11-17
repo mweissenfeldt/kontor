@@ -281,9 +281,19 @@ def create_contract(document_id: uuid.UUID, data: CreateIn, user: CurrentUser, d
     if ctype is None:
         custom = {}  # type-specific fields only exist with a type
     if "provider_name" in chosen:
-        values["provider_id"] = service.provider_by_name(
-            db, user.household_id, str(chosen["provider_name"])
-        ).id
+        provider = service.provider_by_name(db, user.household_id, str(chosen["provider_name"]))
+        values["provider_id"] = provider.id
+        service.update_provider(
+            db,
+            user,
+            provider,
+            {
+                k.removeprefix(ex.PROVIDER_PREFIX): v
+                for k, v in chosen.items()
+                if k.startswith(ex.PROVIDER_PREFIX)
+            },
+            only_empty=True,
+        )
     terms = {
         k: v
         for k, v in (ctype.default_terms if ctype else {}).items()
@@ -319,7 +329,8 @@ def create_contract(document_id: uuid.UUID, data: CreateIn, user: CurrentUser, d
     )
     sources = dict(contract.field_sources or {})
     for key in chosen:
-        sources[key] = service.SOURCE
+        if not key.startswith(ex.PROVIDER_PREFIX):  # provider data lives on the provider
+            sources[key] = service.SOURCE
     sources.update({k: "type_default" for k in terms})
     contract.field_sources = sources
 

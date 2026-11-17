@@ -187,6 +187,7 @@ export const TOPICS: HelpTopic[] = [
           "„Neu aus dem Dokument“: In Kontor noch leer. Sichere Werte sind vorausgewählt.",
           "„unsicher“ mit Hinweis heißt: genau hinsehen. „im Text zeigen“ springt zur Stelle im Dokument.",
           "„Fällig am“ liest Kontor aus Angaben wie „Hauptfälligkeit 01.03.“, „erste Rate am 15.04.2023“ oder „zum 15. eines Monats“. Steht kein Jahr dabei, nimmt Kontor das Jahr des Vertragsbeginns; für den Zahlungsplan zählt nur Tag und Monat. Ein Datum aus einem anderen Jahr im selben Rhythmus gilt als „Stimmt überein“.",
+          "„Anbieter-Stammdaten“: Anschrift, Kündigungsanschrift, E-Mail, Telefon, Kundenportal, Gläubiger-ID und IBAN des Anbieters. Übernommen gelten sie für alle Verträge dieses Anbieters (Stammdaten → Anbieter). IBAN und Gläubiger-ID prüft Kontor auf die Prüfziffer. Die IBAN ist nie vorausgewählt, weil im Vertrag oft dein eigenes Konto steht.",
           "Übernommen wird nur, was angehakt ist. Jede Übernahme steht im Verlauf.",
         ],
       },
@@ -230,6 +231,7 @@ export const TOPICS: HelpTopic[] = [
         points: [
           "Dokument links im Eingang wählen. Kontor bestimmt die Vertragsart und liest die Angaben; auf dem eigenen Server dauert das zwei bis vier Minuten.",
           "Titel, Vertragsart und Vertragsnehmer sind vorbelegt; alles lässt sich ändern. Wählst du eine andere Art, liest „Zusatzfelder für diese Art lesen“ deren Felder nach.",
+          "Unter „Anbieter-Stammdaten“ stehen Anschrift, Kontakt, Gläubiger-ID und IBAN des Anbieters. Sie ergänzen beim Anbieter nur, was dort noch fehlt; Vorhandenes bleibt. Änderungen an vorhandenen Angaben machst du später mit „Mit Vertrag abgleichen“ oder unter Stammdaten → Anbieter.",
           "Zu den Angaben gehört auch „Fällig am“, wenn das Dokument einen Zahltag nennt (etwa die Hauptfälligkeit einer Versicherung). So steht die Zahlung gleich im richtigen Monat der Liquiditätsvorschau.",
           "Sichere, belegte Werte sind angehakt. „unsicher“ mit Hinweis heißt: genau hinsehen, „im Text zeigen“ zeigt die Stelle.",
           "„Vertrag anlegen“ öffnet danach den neuen Vertrag. Was fehlt, ergänzt du dort.",

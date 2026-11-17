@@ -24,6 +24,8 @@ import {
 } from "../types";
 
 export const UNSURE = 0.6;
+export const PROVIDER_PREFIX = "provider.";
+export const isProviderField = (f: ExtractionField) => f.key.startsWith(PROVIDER_PREFIX);
 
 const UNITS: Record<string, string> = {
   days: "Tage",
@@ -225,9 +227,13 @@ function FieldList({
   const groups = useMemo(() => {
     const by = (s: ExtractionField["status"]) =>
       extraction.fields.filter((f) => f.status === s);
+    const contract = (fs: ExtractionField[]) => fs.filter((f) => !isProviderField(f));
     return {
-      differs: by("differs"),
-      added: by("new"),
+      differs: contract(by("differs")),
+      added: contract(by("new")),
+      provider: extraction.fields.filter(
+        (f) => isProviderField(f) && (f.status === "differs" || f.status === "new"),
+      ),
       same: by("same"),
       missing: [...by("empty"), ...by("only_kontor")],
     };
@@ -265,7 +271,7 @@ function FieldList({
       return next;
     });
 
-  const open = groups.differs.length + groups.added.length;
+  const open = groups.differs.length + groups.added.length + groups.provider.length;
 
   return (
     <div className="space-y-6">
@@ -276,7 +282,10 @@ function FieldList({
           {apply.data.changed.length === 1
             ? "1 Feld übernommen"
             : `${apply.data.changed.length} Felder übernommen`}
-          . Die Änderungen stehen im Verlauf.
+          . Die Änderungen stehen im Verlauf
+          {apply.data.changed.some((k) => k.startsWith(PROVIDER_PREFIX)) &&
+            ", Anbieterdaten unter Stammdaten → Anbieter"}
+          .
         </p>
       )}
       {open === 0 && !apply.isSuccess && (
@@ -308,6 +317,23 @@ function FieldList({
           hint="In Kontor noch leer. Sichere Funde sind vorausgewählt."
         >
           {groups.added.map((f) => (
+            <Row
+              key={f.key}
+              field={f}
+              checked={chosen.has(f.key)}
+              onToggle={() => toggle(f.key)}
+              onShowSource={setQuote}
+            />
+          ))}
+        </Group>
+      )}
+
+      {groups.provider.length > 0 && (
+        <Group
+          title="Anbieter-Stammdaten"
+          hint="Gilt für alle Verträge dieses Anbieters. Abweichungen sind nie vorausgewählt; die IBAN prüfst du immer selbst, weil im Vertrag oft dein eigenes Konto steht."
+        >
+          {groups.provider.map((f) => (
             <Row
               key={f.key}
               field={f}
