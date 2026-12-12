@@ -25,6 +25,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import ToolAnnotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api import contracts as contracts_api
@@ -468,4 +469,7 @@ endpoint = McpEndpoint()
 
 def mount(app: FastAPI) -> None:
     _binding.app = app
+    # Exact path first: a mount alone answers /api/mcp with a 307 to /api/mcp/,
+    # which MCP clients may not follow for POST requests.
+    app.router.routes.append(Route(PATH, endpoint))
     app.mount(PATH, endpoint)

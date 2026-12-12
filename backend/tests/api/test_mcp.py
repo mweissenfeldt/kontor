@@ -47,6 +47,7 @@ def rpc(client, token, method, params=None, version=V_2025):
     client.cookies.clear()  # the token alone has to be enough
     return client.post(
         "/api/mcp",
+        follow_redirects=False,
         json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
         headers=headers,
     )
