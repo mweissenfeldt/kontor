@@ -1,4 +1,5 @@
 from app.models.auth import (
+    ApiToken,
     Household,
     LoginAttempt,
     Passkey,
@@ -33,6 +34,7 @@ from app.models.contracts import (
 )
 
 __all__ = [
+    "ApiToken",
     "AuditLog",
     "BankMatch",
     "CheckRuleRecord",

@@ -10,10 +10,11 @@ import { useObjects, usePersons, useProviders } from "../queries";
 import { MEDIUM_LABELS, OBJECT_KIND_LABELS } from "../types";
 import { AreasPanel } from "./AreasPanel";
 import { CheckRulesPanel } from "./CheckRulesPanel";
+import { ClaudePanel } from "./ClaudePanel";
 import { EmergencyPanel } from "./EmergencyPanel";
 import { ContractTypesPanel } from "./ContractTypesPanel";
 
-type Tab = "persons" | "providers" | "objects" | "types" | "areas" | "rules" | "emergency";
+type Tab = "persons" | "providers" | "objects" | "types" | "areas" | "rules" | "emergency" | "claude";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "persons", label: "Personen" },
@@ -23,9 +24,10 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "areas", label: "Bereiche" },
   { id: "rules", label: "Prüfregeln" },
   { id: "emergency", label: "Notfall" },
+  { id: "claude", label: "Claude" },
 ];
 
-type ItemTab = Exclude<Tab, "types" | "areas" | "rules" | "emergency">;
+type ItemTab = Exclude<Tab, "types" | "areas" | "rules" | "emergency" | "claude">;
 
 interface FieldSpec {
   key: string;
@@ -76,7 +78,7 @@ export function MasterDataPage({ session }: { session: Session }) {
   const setTab = (id: Tab) => setParams(id === "persons" ? {} : { reiter: id }, { replace: true });
   const queries = { persons: usePersons(), providers: useProviders(), objects: useObjects() };
   const items = (
-    tab === "types" || tab === "areas" || tab === "rules" || tab === "emergency" ? [] : (queries[tab].data ?? [])
+    tab === "types" || tab === "areas" || tab === "rules" || tab === "emergency" || tab === "claude" ? [] : (queries[tab].data ?? [])
   ) as unknown as Item[];
   const canWrite = session.user.role !== "restricted";
 
@@ -107,6 +109,8 @@ export function MasterDataPage({ session }: { session: Session }) {
           <AreasPanel isAdmin={session.user.role === "admin"} />
         ) : tab === "rules" ? (
           <CheckRulesPanel isAdmin={session.user.role === "admin"} />
+        ) : tab === "claude" ? (
+          <ClaudePanel isAdmin={session.user.role === "admin"} />
         ) : tab === "emergency" ? (
           <div className="space-y-4 lg:col-span-2">
             <EmergencyPanel isAdmin={session.user.role === "admin"} />
