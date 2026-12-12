@@ -10,9 +10,9 @@ from app.models import Document, Person, Role
 from .helpers import make_household, make_user, sign_in
 from .test_extractions import GOOD, FakeExtractor, field
 
-TEXT = """Leasingvertrag vom 17.02.2022 zwischen Nordmark Autobank und Herrn Marco Weissenfeldt
+TEXT = """Leasingvertrag vom 17.02.2022 zwischen Nordmark Autobank und Herrn Marco Muster
 Vertragsnummer: 5000236422
-Leasingnehmer: Marco Weissenfeldt
+Leasingnehmer: Marco Muster
 
 Leasingrate monatlich inkl. MwSt. 497,71 EUR
 Vereinbarte Gesamtfahrleistung 50.000 km - Laufzeit 48 Monate
@@ -52,7 +52,7 @@ class FakePaperless:
 def admin(db):
     household = make_household(db)
     user = make_user(db, household, "marco@example.org")
-    db.add(Person(household_id=household.id, name="Marco Weissenfeldt"))
+    db.add(Person(household_id=household.id, name="Marco Muster"))
     db.add(Person(household_id=household.id, name="Anna Muster"))
     db.commit()
     return user
@@ -110,7 +110,7 @@ def test_read_suggests_type_holder_and_type_fields(client, env):
     assert fields["custom_fields.free_km"]["value"] == 50000
     assert all(f["status"] in ("new", "empty") for f in latest["fields"])
     assert model.calls == 3  # general fields + type, the type's own fields, provider data
-    assert latest["holder_name"] == "Marco Weissenfeldt"
+    assert latest["holder_name"] == "Marco Muster"
 
 
 def test_given_type_skips_the_choice(client, env):
@@ -142,7 +142,7 @@ def test_create_contract_from_document(client, db, env):
     doc = client.post("/api/intake/link", json={"paperless_id": 41}).json()
     client.post(f"/api/documents/{doc['id']}/extractions")
     extraction = client.get(f"/api/documents/{doc['id']}/extractions/latest").json()
-    holder = db.query(Person).filter(Person.name == "Marco Weissenfeldt").one()
+    holder = db.query(Person).filter(Person.name == "Marco Muster").one()
     types = _types(client)
     res = client.post(
         f"/api/intake/{doc['id']}/contract",
@@ -251,7 +251,9 @@ def test_create_fills_only_empty_provider_fields(client, db, env):
     from app.models import Provider
 
     admin_household = db.query(Person).first().household_id
-    provider = Provider(household_id=admin_household, name="Nordmark Autobank", email="alt@nma.example")
+    provider = Provider(
+        household_id=admin_household, name="Nordmark Autobank", email="alt@nma.example"
+    )
     db.add(provider)
     db.commit()
     _, models = env

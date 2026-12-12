@@ -9,7 +9,7 @@ from app.models import AuditLog, Document
 
 from .helpers import make_household, make_user, sign_in
 
-TEXT = """Leasingvertrag vom 17.02.2022 zwischen Nordmark Autobank und Herrn Weissenfeldt
+TEXT = """Leasingvertrag vom 17.02.2022 zwischen Nordmark Autobank und Herrn Muster
 Vertragsnummer: 5000236422
 
 Leasingrate monatlich inkl. MwSt. 497,71 EUR
@@ -34,7 +34,9 @@ GOOD = {
     "mandate_reference": field("5000236422", "Mandatsreferenz: 5000236422"),
     "custom_fields.free_km": field("50000", "Gesamtfahrleistung 50.000 km"),
     "payment_due_date": field("05.09.2022", "erstmals am 05.09.2022"),
-    "provider.email": field("service@nordmark-autobank.example", "Kontakt: service@nordmark-autobank.example"),
+    "provider.email": field(
+        "service@nordmark-autobank.example", "Kontakt: service@nordmark-autobank.example"
+    ),
     "provider.creditor_id": field("DE98ZZZ09999999999", "Gläubiger-ID DE98ZZZ09999999999"),
 }
 

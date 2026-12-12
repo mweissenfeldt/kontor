@@ -5,7 +5,7 @@ import pytest
 from app.domain.cancellation import LetterError, build_letter, city_from
 
 BASE = dict(
-    sender_name="Marco Weissenfeldt",
+    sender_name="Marco Muster",
     sender_address="Bocksberg 20b\n22395 Hamburg",
     recipient_name="CA Auto Bank",
     recipient_address="Salzstr. 138\n74076 Heilbronn",
@@ -32,9 +32,9 @@ def test_letter_with_date():
         "fristgerecht zum 30.03.2027, hilfsweise zum nächstmöglichen Termin" in letter.paragraphs[0]
     )
     assert any("schriftlich" in p for p in letter.paragraphs)
-    assert letter.sender_lines == ["Marco Weissenfeldt", "Bocksberg 20b", "22395 Hamburg"]
+    assert letter.sender_lines == ["Marco Muster", "Bocksberg 20b", "22395 Hamburg"]
     assert letter.recipient_lines[0] == "CA Auto Bank"
-    assert letter.signature == "Marco Weissenfeldt"
+    assert letter.signature == "Marco Muster"
 
 
 def test_letter_without_date_and_with_mandate():

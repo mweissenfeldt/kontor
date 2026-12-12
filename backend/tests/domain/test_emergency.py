@@ -5,7 +5,7 @@ from app.domain.emergency import Entry, details, group, included
 
 KFZ = Entry(
     title="seewind Kfz-Versicherung",
-    holder="Marco Weissenfeldt",
+    holder="Marco Muster",
     type_name="Kfz-Versicherung",
     provider="seewind",
     contract_number="102987894",
@@ -39,15 +39,15 @@ def test_only_running_and_cancelled_contracts():
 
 def test_groups_by_holder_with_household_last():
     entries = [
-        entry(title="B", holder="Marco Weissenfeldt"),
+        entry(title="B", holder="Marco Muster"),
         entry(title="Strom", holder=None),
-        entry(title="A", holder="Marco Weissenfeldt"),
+        entry(title="A", holder="Marco Muster"),
         entry(title="BU", holder="Anna Muster"),
     ]
     groups = group(entries)
     assert [g.name for g in groups] == [
         "Anna Muster",
-        "Marco Weissenfeldt",
+        "Marco Muster",
         "Haushalt (ohne Vertragsnehmer)",
     ]
     assert [e.title for e in groups[1].entries] == ["A", "B"]
@@ -61,7 +61,10 @@ def test_details_for_a_running_contract():
     assert "Kundennummer" not in rows  # empty values are left out
     assert rows["Beitrag"] == "1.150,85 € jährlich (95,90 € im Monat), Lastschrift (SEPA)"
     assert rows["Mandatsreferenz"] == "M-1"
-    assert rows["Kontakt"] == "040 123456 · service@seewind.example · https://www.seewind.example/login"
+    assert (
+        rows["Kontakt"]
+        == "040 123456 · service@seewind.example · https://www.seewind.example/login"
+    )
     assert rows["Kündigen"] == "bis 05.02.2027 (3 Monate zum Laufzeitende)"
     assert rows["Kündigung an"] == "seewind GmbH, Postfach 1, 20095 Hamburg"
 

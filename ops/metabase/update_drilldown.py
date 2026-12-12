@@ -4,15 +4,16 @@ Also gives the view fields German names, hides technical columns in row details
 and shows `kontor_link` as a clickable link into Kontor.
 
 Run: cd backend && uv run python ../ops/metabase/update_drilldown.py
-Needs a Metabase API key (admin group) in ~/.config/kontor/metabase_api_key.
+Needs METABASE_URL (e.g. https://metabase.example.org) and a Metabase API key (admin group) in ~/.config/kontor/metabase_api_key.
 """
 
+import os
 import pathlib
 
 import httpx
 
 KEY = pathlib.Path("~/.config/kontor/metabase_api_key").expanduser().read_text().strip()
-mb = httpx.Client(base_url="https://metabase.example.org", headers={"x-api-key": KEY}, timeout=60)
+mb = httpx.Client(base_url=os.environ["METABASE_URL"], headers={"x-api-key": KEY}, timeout=60)
 DB = next(d["id"] for d in mb.get("/api/database").json()["data"] if d["name"] == "Kontor")
 TABLES = {t["name"]: t["id"] for t in mb.get("/api/table").json() if t["db_id"] == DB}
 
