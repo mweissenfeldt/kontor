@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app import worker
+from app import mcp_server, worker
 from app.api import (
     areas,
     auth,
@@ -17,6 +17,7 @@ from app.api import (
     intake,
     integrations,
     master_data,
+    mcp_tokens,
     optimizations,
     payments,
     planning,
@@ -31,7 +32,8 @@ from app.api import (
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     stop = worker.start()
-    yield
+    async with mcp_server.endpoint.new_app().run():
+        yield
     if stop:
         stop.set()
 
@@ -62,6 +64,8 @@ app.include_router(tax.router)
 app.include_router(optimizations.router)
 app.include_router(emergency.router)
 app.include_router(tariffs.router)
+app.include_router(mcp_tokens.router)
+mcp_server.mount(app)
 
 
 @app.get("/api/health")

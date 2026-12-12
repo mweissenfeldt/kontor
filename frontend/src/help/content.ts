@@ -434,6 +434,31 @@ export const TOPICS: HelpTopic[] = [
     ],
   },
   {
+    key: "claude",
+    title: "Stammdaten: Claude",
+    route: "/stammdaten?reiter=claude",
+    summary: "Claude kann deine Verträge, Fristen und Kosten lesen und Fragen dazu beantworten.",
+    sections: [
+      {
+        heading: "Wozu",
+        points: [
+          "Du fragst Claude in normaler Sprache, zum Beispiel „Was läuft im Dezember aus?“, „Welche Verträge kann ich bis Ende März kündigen?“ oder „Was kosten uns die Versicherungen im Jahr?“.",
+          "Claude liest nur. Es kann in Kontor nichts ändern, nichts kündigen und nichts löschen.",
+          "Claude sieht dieselben Verträge wie die Person, die den Zugang angelegt hat. Kontoumsätze, Mandatsreferenzen und Bankdaten der Anbieter gibt Kontor nicht heraus.",
+        ],
+      },
+      {
+        heading: "So richtest du es ein",
+        points: [
+          "Leg für jedes Gerät einen eigenen Zugang an, zum Beispiel „MacBook“. Den Zugang anlegen dürfen nur Verwalter.",
+          "Kopier den Befehl, der danach erscheint, und führ ihn im Terminal aus. Das Token steht nur dieses eine Mal da.",
+          "Kontor liegt hinter Cloudflare Access. Für Claude brauchst du deshalb zusätzlich ein Service-Token aus Cloudflare. Trag dessen Client-ID und Secret an den markierten Stellen im Befehl ein.",
+          "Gerät verloren oder verkauft? Lösch den Zugang hier, dann kommt Claude auf diesem Gerät nicht mehr an Kontor.",
+        ],
+      },
+    ],
+  },
+  {
     key: "rules",
     title: "Stammdaten: Prüfregeln",
     route: "/stammdaten?reiter=rules",
@@ -554,7 +579,9 @@ export function topicFor(pathname: string, search: string): HelpTopic | undefine
   else if (pathname.startsWith("/steuern")) key = "tax";
   else if (pathname.startsWith("/stammdaten"))
     key =
-      tab === "types" || tab === "areas" || tab === "rules" || tab === "emergency" ? tab : "masterdata";
+      tab === "types" || tab === "areas" || tab === "rules" || tab === "emergency" || tab === "claude"
+        ? tab
+        : "masterdata";
   else if (pathname.startsWith("/wallos")) key = "wallos";
   else if (pathname.startsWith("/kontoabgleich")) key = "bank";
   else if (pathname.startsWith("/hilfe")) return undefined;

@@ -53,6 +53,10 @@ TABLES: dict[str, tuple[str, str]] = {
         "Anmeldung",
         "Protokoll der Anmeldeversuche, Grundlage der Sperre nach Fehlversuchen.",
     ),
+    "api_token": (
+        "Anmeldung",
+        "Gerätetoken für den lesenden MCP-Zugriff von Claude; nur als Hash gespeichert.",
+    ),
     "person": (
         "Stammdaten",
         "Person im Haushalt (Vertragsnehmer, versicherte Person usw.), optional mit Benutzerkonto verknüpft.",
@@ -154,6 +158,11 @@ COLUMNS: dict[str, str] = {
     "recovery_code.user_id": "Benutzerkonto",
     "recovery_code.code_hash": "Hash des Codes (Argon2id)",
     "recovery_code.used_at": "Zeitpunkt der Verwendung; leer = noch gültig",
+    "api_token.user_id": "Benutzerkonto, als das der Zugriff erfolgt (gleiche Sichtbarkeit wie in der App)",
+    "api_token.name": "Gerätename (z. B. „MacBook“)",
+    "api_token.token_hash": "SHA-256 des Tokens; das Token selbst wird nur beim Anlegen einmal angezeigt",
+    "api_token.created_at": "Anlagezeitpunkt (UTC)",
+    "api_token.last_used_at": "Letzte Verwendung durch einen MCP-Client",
     "user_session.user_id": "Benutzerkonto",
     "user_session.token_hash": "SHA-256 des Sitzungstokens aus dem Cookie",
     "user_session.state": "pending_2fa, enroll_2fa oder active",

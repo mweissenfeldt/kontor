@@ -13,6 +13,7 @@ backend/   Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 17
   app/api/           FastAPI-Router, deps.py = Sitzung, Rollen
   app/services/      Querschnitt (security.py: Passwort, TOTP, Tokens)
   app/integrations/  Paperless, Radicale, Modell-Adapter (ab Phase 4)
+  app/mcp_server.py  MCP-Server für Claude unter /api/mcp (nur lesend, Gerätetoken)
   alembic/versions/  Migrationen
 docker-compose.yml   Produktion auf Coolify (backend, web); DB ist eine eigene
                      Coolify-PostgreSQL-Ressource (ADR-001)
