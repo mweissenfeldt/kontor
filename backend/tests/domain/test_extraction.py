@@ -256,17 +256,12 @@ def test_type_from_suggestion_matches_case_insensitively():
 
 
 def test_match_person_finds_household_member_in_text():
-    text = "Leasingnehmer\nName: Weissenfeldt\nVorname: Marco\nfür Herr Marco Weissenfeldt"
-    assert match_person(text, ["Anna Muster", "Marco Weissenfeldt"]) == "Marco Weissenfeldt"
-    assert (
-        match_person("Weissenfeldt, Anna", ["Anna Muster", "Marco"])
-        == "Anna Muster"
-    )
-    assert match_person("keine Namen", ["Marco Weissenfeldt"]) is None
+    text = "Leasingnehmer\nName: Muster\nVorname: Marco\nfür Herr Marco Muster"
+    assert match_person(text, ["Anna Muster", "Marco Muster"]) == "Marco Muster"
+    assert match_person("Muster, Anna", ["Anna Muster", "Marco"]) == "Anna Muster"
+    assert match_person("keine Namen", ["Marco Muster"]) is None
     # A shared last name alone decides nothing.
-    assert (
-        match_person("Familie Weissenfeldt", ["Anna Muster", "Marco Weissenfeldt"]) is None
-    )
+    assert match_person("Familie Muster", ["Anna Muster", "Marco Muster"]) is None
 
 
 def test_suggest_title():
@@ -428,7 +423,9 @@ def test_provider_values_are_normalised():
         "provider.creditor_id": field_(
             "DE98 ZZZ0 9999 9999 99", "Gläubiger-Identifikationsnummer: DE98 ZZZ0 9999 9999 99"
         ),
-        "provider.portal_url": field_("www.seewind.example/kundenportal", "www.seewind.example/kundenportal"),
+        "provider.portal_url": field_(
+            "www.seewind.example/kundenportal", "www.seewind.example/kundenportal"
+        ),
     }
     by_key = _by_key(data, PROVIDER_DOC)
     assert by_key["provider.email"].value == "service@seewind.example"

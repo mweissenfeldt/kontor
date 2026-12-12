@@ -143,7 +143,7 @@ def test_tax_is_not_mistaken_for_vehicle_insurance():
 
 def test_installments_and_customer_numbers():
     p = one(
-        "Stadtwerke Muster – Strom Abschlag,Monthly,,,Haus | Nebenkosten,SEPA,Marco_W,€146.02,"
+        "Stadtwerke Muster – Strom Abschlag,Monthly,,,Haus | Nebenkosten,SEPA,Marco_W,€98.00,"
         "Kd.-Nr. 12345678,,,,,Yes"
     )
     assert (p.provider_name, p.contract_type_name) == ("Stadtwerke Muster", "Strom")

@@ -194,7 +194,7 @@ Ein Haushalt, mehrere Konten, drei Rollen. Rechte hängen an der Rolle und optio
 | Mitglied | Alle Verträge sehen; eigene und zugewiesene Verträge bearbeiten; Dokumente hochladen |
 | Eingeschränkt | Nur Verträge sehen, bei denen die eigene Person Vertragsnehmer oder versichert ist (z. B. für erwachsene Kinder) |
 
-- Startkonten: Marco und Anna Muster, beide Verwalter.
+- Startkonten: Marco und ein zweites erwachsenes Haushaltsmitglied, beide Verwalter.
 - Anmeldung mit Passwort plus Pflicht-2FA für alle Konten: bevorzugt Passkey (WebAuthn, z. B. Face ID oder Touch ID), alternativ TOTP-App. Wiederherstellungscodes einmalig anzeigen und in den Notfallordner legen. Sitzungen laufen nach 30 Tagen ab, Anmeldeversuche werden begrenzt. Als zweite Schutzschicht Cloudflare Access vor der Subdomain (DNS liegt ohnehin bei Cloudflare), damit die Login-Seite gar nicht öffentlich erreichbar ist. Vorbereitet für OIDC, falls später ein zentraler Login dazukommt.
 - Verträge können als "privat" markiert werden und sind dann nur für Verwalter und die betroffene Person sichtbar.
 - Jede Änderung landet im `audit_log`; auf der Startseite steht, was andere seit dem letzten Besuch geändert haben.
@@ -249,7 +249,7 @@ Sechs Phasen, jede endet mit einem lauffähigen Stand auf Coolify. Erst die Fris
    1. **„Fällig am“ auslesen:** Das KI-Auslesen erkennt die Fälligkeit (Tag und Monat der ersten Zahlung im Jahr) und schlägt sie in Abgleich und „Aus Dokument anlegen“ vor.
    2. **Vertragsseite überarbeiten:** Die Seite ist bei Vertragsdaten, Fristen und aktuellem Beitrag unübersichtlich geworden. Oben eine feste Kopfzeile mit Status, aktuellem Beitrag (Monat und Zahlweise), nächster Zahlung, nächster Frist mit Ampel und Entscheidung; darunter klar getrennte Blöcke „Laufzeit und Kündigung“, „Kosten“, „Vertragsdaten“, „Zusatzfelder“. Ansehen und Bearbeiten trennen. Handy zuerst.
    3. **Anbieterdaten aus dem Dokument:** Das Auslesen erkennt Anschrift, Kündigungsanschrift, E-Mail, Telefon, Portal, IBAN und Gläubiger-ID des Anbieters und schlägt sie für die Stammdaten vor (nur leere Felder vorausgewählt, Abweichungen nie).
-   4. **Monatliche Mail:** Einmal im Monat über n8n an Marco und Anna, je Empfänger nur sichtbare Verträge: große Zahlungen der nächsten 6 Wochen (ab Schwellwert), Fristen und offene Entscheidungen der nächsten 60 Tage, neue Sparhinweise und fehlende Angaben.
+   4. **Monatliche Mail:** Einmal im Monat über n8n an beide Verwalter, je Empfänger nur sichtbare Verträge: große Zahlungen der nächsten 6 Wochen (ab Schwellwert), Fristen und offene Entscheidungen der nächsten 60 Tage, neue Sparhinweise und fehlende Angaben.
    5. **Notfall-Übersicht:** PDF für den Notfallordner: alle laufenden Verträge je Person mit Anbieter, Vertrags- und Kundennummer, Kontaktweg, Kündigungsweg, Beitrag und Frist; dazu Hinweise, wo Dokumente und Zugänge liegen. Keine Passwörter.
    6. **Tarifvergleich:** Siehe Stufe 4, Websuche ohne Vertragsdaten.
    7. **MCP-Server:** Siehe Stufe 4, nur lesend.
@@ -274,7 +274,7 @@ Frag nach, bevor du von SPEC.md abweichst. Zeig mir am Ende, was läuft und was 
 
 ## Entscheidungen
 
-Alles ist entschieden; die App heißt Kontor. Konten: Marco und Anna Muster, beide als Verwalter mit vollen Rechten, beide mit Pflicht-2FA.
+Alles ist entschieden; die App heißt Kontor. Konten: Marco und ein zweites erwachsenes Haushaltsmitglied, beide als Verwalter mit vollen Rechten, beide mit Pflicht-2FA.
 
 | Thema | Entscheidung |
 | --- | --- |

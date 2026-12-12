@@ -1,16 +1,17 @@
-"""Create the Kontor collection, questions and dashboard in Metabase (metabase.example.org).
+"""Create the Kontor collection, questions and dashboard in Metabase.
 
 Run once: cd backend && uv run python ../ops/metabase/create_dashboard.py
-Needs a Metabase API key (admin group) in ~/.config/kontor/metabase_api_key.
+Needs METABASE_URL (e.g. https://metabase.example.org) and a Metabase API key (admin group) in ~/.config/kontor/metabase_api_key.
 """
 
+import os
 import pathlib
 import sys
 
 import httpx
 
 KEY = pathlib.Path("~/.config/kontor/metabase_api_key").expanduser().read_text().strip()
-mb = httpx.Client(base_url="https://metabase.example.org", headers={"x-api-key": KEY}, timeout=60)
+mb = httpx.Client(base_url=os.environ["METABASE_URL"], headers={"x-api-key": KEY}, timeout=60)
 DB = next(d["id"] for d in mb.get("/api/database").json()["data"] if d["name"] == "Kontor")
 
 AREA = """CASE area WHEN 'energy' THEN 'Energie' WHEN 'insurance' THEN 'Absicherung'
@@ -93,4 +94,4 @@ for i, (name, display, sql, viz, (col, row, w, h)) in enumerate(CARDS):
                       "visualization_settings": {}})
 
 res = mb.put(f"/api/dashboard/{dashboard}", json={"dashcards": dashcards})
-print("Dashboard:", res.status_code, f"https://metabase.example.org/dashboard/{dashboard}")
+print("Dashboard:", res.status_code, f"{os.environ['METABASE_URL']}/dashboard/{dashboard}")

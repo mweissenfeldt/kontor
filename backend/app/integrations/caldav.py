@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 import httpx
 
 # Cloudflare rejects some default client user agents.
-USER_AGENT = "Kontor/1.0 (+https://kontor.marcoweissenfeldt.de)"
+USER_AGENT = "Kontor/1.0"
 
 
 @dataclass(frozen=True)

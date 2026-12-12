@@ -6,7 +6,7 @@ from app.services.letters import render_letter
 
 def test_renders_pdf_with_letter_text():
     letter = build_letter(
-        sender_name="Marco Weissenfeldt",
+        sender_name="Marco Muster",
         sender_address="Bocksberg 20b\n22395 Hamburg",
         recipient_name="Stadtwerke Süd",
         recipient_address="Postfach 1\n80331 München",

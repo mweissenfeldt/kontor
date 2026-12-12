@@ -12,3 +12,7 @@ dist/
 .env
 .DS_Store
 *.pdf
+
+# Demo recordings (raw), see tools/demo
+tools/demo/video/
+tools/demo/node_modules/

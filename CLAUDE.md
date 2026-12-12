@@ -67,7 +67,7 @@ Cookies: httpOnly, SameSite=Lax, `secure` bei https-Origin. Die API nimmt nur JS
 - Coolify auf dem Hetzner-VPS, Build Pack „Docker Compose“.
 - Domain: kontor.marcoweissenfeldt.de, zusätzlich hinter Cloudflare Access.
 - Änderungen am VPS nur nach Absprache mit Marco.
-- Doku in Docmost, Space „Kontor“ (docmost.example.org), gegliedert nach arc42. Nach jeder Phase
+- Doku in Docmost, Space „Kontor“, gegliedert nach arc42. Nach jeder Phase
   Phasen-Log und betroffene Kapitel aktualisieren; Anhang A/B mit
   `uv run python -m app.docs_export datamodel|api` neu erzeugen.
 - Deploy bewusst manuell (Entscheidung Marco, 14.11.2026): nach Push und grüner CI per

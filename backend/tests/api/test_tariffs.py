@@ -31,7 +31,7 @@ class FakeHermes:
 def env(client, db):
     household = make_household(db)
     household_row = db.get(Household, household.id)
-    household_row.sender_address = "Marco Weissenfeldt\nMusterweg 5\n22111 Hamburg"
+    household_row.sender_address = "Marco Muster\nMusterweg 5\n22111 Hamburg"
     db.commit()
     admin = make_user(db, household, "marco@example.org")
     member = make_user(db, household, "anna@example.org", role=Role.MEMBER)
@@ -74,7 +74,7 @@ def test_search_sends_only_allowed_data_and_stores_offers(client, env):
     assert res.status_code == 202, res.text
     prompt = hermes.prompts[0]
     assert "20095" in prompt and "Strom" in prompt
-    for secret in ("Vattenfall", "4711", "GEHEIM", "Weissenfeldt", "Musterweg"):
+    for secret in ("Vattenfall", "4711", "GEHEIM", "Muster", "Musterweg"):
         assert secret not in prompt
     latest = client.get(f"/api/contracts/{contract['id']}/tariffs").json()["latest"]
     assert latest["status"] == "done"
