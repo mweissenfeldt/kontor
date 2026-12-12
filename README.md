@@ -44,6 +44,7 @@ Kontor ist die Steuerzentrale dafür. Jede Frist ist nachvollziehbar berechnet (
 - **Notfall-Übersicht** als PDF für den Notfallordner und eine **Monatsmail** je Person (über n8n)
 - **Haushalt mit Rollen:** Verwalter, Mitglied, Eingeschränkt (z. B. für erwachsene Kinder), private Verträge, Audit-Log und „Neu seit deinem letzten Blick“
 - **Anmeldung mit Pflicht-Zweitfaktor:** Passkey, TOTP-App oder Wiederherstellungscode
+- **MCP-Server für Claude** (nur lesend): Verträge suchen, Fristen und Kosten abfragen, z. B. „Was läuft im Januar aus?“. Zugriff mit eigenem Token je Gerät, ohne Bankdaten, mit denselben Sichtbarkeitsregeln wie in der App
 - **Eingebaute Hilfe** auf jeder Seite, in der Du-Form und ohne Technikwissen
 - **Wallos-Import** für alle, die ihre Abos bisher in [Wallos](https://github.com/ellite/Wallos) gepflegt haben
 
@@ -54,6 +55,7 @@ backend/   Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 17
   app/domain/        reine Fachlogik ohne Datenbank (Fristen, Kosten, Steuern, Abgleich …)
   app/models/        SQLAlchemy-Modelle
   app/api/           FastAPI-Router
+  app/mcp_server.py  MCP-Server für Claude unter /api/mcp (nur lesend)
   app/integrations/  Paperless-ngx, Radicale (CalDAV), Sprachmodelle (Ollama, Claude), Hermes
   alembic/versions/  Migrationen
 frontend/  React 19, Vite, TypeScript, Tailwind CSS 4, TanStack Query
