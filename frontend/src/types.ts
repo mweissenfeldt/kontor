@@ -540,3 +540,27 @@ export interface TaxOverview {
   total: string;
   suggestions: { contract_id: string; title: string; contract_type_name: string | null; category: TaxCategory; label: string; can_edit: boolean }[];
 }
+
+/** Scan with the phone camera (see backend app/api/scans.py). */
+export type Point = [number, number];
+
+export interface ScanPage {
+  id: string;
+  position: number;
+  confidence: string;
+  detected_corners: Point[];
+  corners: Point[] | null;
+  auto: boolean;
+  needs_review: boolean;
+  enhanced: boolean;
+  version: string;
+}
+
+export interface Scan {
+  id: string;
+  contract_id: string | null;
+  role: DocumentRole;
+  document_id: string | null;
+  threshold: number;
+  pages: ScanPage[];
+}

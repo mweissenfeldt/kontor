@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, FileText, Link2, Loader2, ScanSearch, Search, Unlink, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, del, post, upload } from "../api";
 import { Select } from "../components/form";
@@ -14,6 +14,7 @@ import {
   type DocumentRole,
 } from "../types";
 import { ExtractionBadge, ExtractionReview } from "./ExtractionReview";
+import { ScanCard } from "./ScanFlow";
 
 interface SearchHit {
   paperless_id: number;
@@ -34,6 +35,15 @@ export function DocumentsTab({ contract }: { contract: Contract }) {
     client.invalidateQueries({ queryKey: ["documents", contract.id] });
     client.invalidateQueries({ queryKey: ["history", contract.id] });
   };
+  // A finished scan is read as soon as Paperless has processed it.
+  const [scanned, setScanned] = useState<string | null>(null);
+  useEffect(() => {
+    const doc = documents.data?.find((d) => d.id === scanned);
+    if (doc && !doc.pending && canRead) {
+      setScanned(null);
+      setReviewing(doc);
+    }
+  }, [scanned, documents.data, canRead]);
 
   if (status.data && !status.data.paperless) {
     return (
@@ -69,6 +79,13 @@ export function DocumentsTab({ contract }: { contract: Contract }) {
       </Card>
       {contract.can_edit && (
         <div className="space-y-6">
+          <ScanCard
+            contractId={contract.id}
+            onFinished={(id) => {
+              setScanned(id);
+              refresh();
+            }}
+          />
           <UploadCard contractId={contract.id} onDone={refresh} />
           <LinkCard contractId={contract.id} onDone={refresh} />
         </div>

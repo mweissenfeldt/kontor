@@ -39,7 +39,8 @@ Kontor ist die Steuerzentrale dafür. Jede Frist ist nachvollziehbar berechnet (
 - **Verbrauch:** Zählerstände für Strom, Gas, Wasser und Wärme, Jahresverbrauch über Anbieterwechsel hinweg, Hochrechnung von Nachzahlung oder Guthaben
 - **Steuern:** steuerlich relevante Verträge je Jahr nach Anlage und Person, mit CSV-Export und Druckansicht
 - **Kontoabgleich** per CSV-Import aus dem Online-Banking: Abbuchungen werden Verträgen zugeordnet (Mandatsreferenz, IBAN, Gläubiger-ID, Name), fehlende Fälligkeiten und Preise werden vorgeschlagen. Umsätze ohne Vertragsbezug werden verworfen.
-- **Aus Dokument anlegen:** PDF hochladen, Paperless-ngx erkennt den Text, ein Sprachmodell schlägt die Felder mit Fundstelle und Konfidenz vor, du bestätigst jedes Feld
+- **Scannen mit dem Handy:** Vertrag Seite für Seite fotografieren; Kontor erkennt das Blatt (OpenCV), schneidet es zu, entzerrt die Perspektive und gleicht Schatten aus. Ist die Erkennung unsicher, ziehst du vier Eckpunkte. Daraus wird eine PDF für Paperless
+- **Aus Dokument anlegen:** PDF hochladen oder scannen, Paperless-ngx erkennt den Text, ein Sprachmodell schlägt die Felder mit Fundstelle und Konfidenz vor, du bestätigst jedes Feld
 - **Tarifvergleich auf Knopfdruck** über einen Recherche-Agenten, der nur Vertragsart, Postleitzahl, Verbrauch und aktuellen Preis bekommt
 - **Notfall-Übersicht** als PDF für den Notfallordner und eine **Monatsmail** je Person (über n8n)
 - **Haushalt mit Rollen:** Verwalter, Mitglied, Eingeschränkt (z. B. für erwachsene Kinder), private Verträge, Audit-Log und „Neu seit deinem letzten Blick“
@@ -110,7 +111,7 @@ Vorher eine leere Datenbank mit dem Demo-Haushalt füllen und Backend und Fronte
 ## Datenschutz
 
 - **Keine echten Daten im Repository.** Screenshots, Video und Tests verwenden ausschließlich erfundene Personen, Anbieter, Nummern und Beträge. Die Git-Historie wurde vor der Veröffentlichung mit [gitleaks](https://github.com/gitleaks/gitleaks) und manuell auf Zugangsdaten, Vertragsdokumente und persönliche Angaben geprüft.
-- **Daten bleiben beim Haushalt.** Kontor speichert nur Vertragsdaten und Regeln in der eigenen Datenbank. Dokumente liegen in Paperless, Erinnerungen in Radicale. Es gibt kein Tracking und keine Telemetrie.
+- **Daten bleiben beim Haushalt.** Kontor speichert nur Vertragsdaten und Regeln in der eigenen Datenbank (dazu Scan-Fotos, bis der Vertrag bestätigt ist). Dokumente liegen in Paperless, Erinnerungen in Radicale. Es gibt kein Tracking und keine Telemetrie.
 - **KI-Auslesen:** Standard ist ein lokales Modell über Ollama, damit Vertragstexte im eigenen Netz bleiben. Ist zusätzlich ein Claude-API-Schlüssel hinterlegt, springt Claude ein, wenn das lokale Modell scheitert; dann geht der Dokumenttext an Anthropic. Mit `KONTOR_EXTRACTION_MODE=ollama` bleibt es ausschließlich lokal.
 - **Tarifvergleich:** Nach außen gehen nur Vertragsart, Postleitzahl, Verbrauch und aktueller Preis, nie Name, Vertragsnummer oder Kundenkonto.
 - **Kontoabgleich:** Die CSV-Datei wird nur ausgewertet; Umsätze ohne Vertragsbezug werden nicht gespeichert.
