@@ -10,6 +10,7 @@ import { Button, EmptyState, ErrorText } from "../components/ui";
 import { useContractTypes, useIntegrationStatus, usePersons } from "../queries";
 import type { Extraction, ExtractionField, IntakeDocument, IntakeOverview } from "../types";
 import { NewContractTypeInline } from "./ContractTypesPanel";
+import { ScanCard } from "./ScanFlow";
 import {
   Group,
   isProviderField,
@@ -72,7 +73,7 @@ export function IntakePage({ session }: { session: Session }) {
 
   return (
     <>
-      <PageTitle description="PDF hochladen oder aus Paperless wählen. Kontor liest die Angaben, du prüfst sie und legst den Vertrag an.">
+      <PageTitle description="Mit der Kamera scannen, PDF hochladen oder aus Paperless wählen. Kontor liest die Angaben, du prüfst sie und legst den Vertrag an.">
         Vertrag aus Dokument anlegen
       </PageTitle>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -138,6 +139,7 @@ export function IntakePage({ session }: { session: Session }) {
             </Card>
           )}
 
+          <ScanCard onFinished={(id) => { refresh(); select(id); }} />
           <UploadCard onDone={(doc) => { refresh(); select(doc.id); }} />
           <PaperlessPick onPick={(id) => link.mutate(id)} busy={link.isPending} />
           {intake.data?.tag_error && <p className="text-xs text-muted">Markierte Dokumente konnten nicht geladen werden: {intake.data.tag_error}</p>}

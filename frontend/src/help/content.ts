@@ -18,6 +18,21 @@ export interface HelpTopic {
   sections: HelpSection[];
 }
 
+/** Scanning with the phone camera; shown for the intake and the contract page. */
+const SCAN_SECTION = {
+  heading: "Mit der Kamera scannen",
+  points: [
+    "„Foto aufnehmen“ öffnet am Handy die Kamera. Leg das Blatt auf einen Tisch, der sich gut davon abhebt (dunkles Holz ist ideal), und fotografiere möglichst von oben. Alle vier Ecken sollen zu sehen sein.",
+    "„Aus Fotos wählen“ nimmt Bilder aus der Galerie, auch mehrere auf einmal. iPhone-Fotos (HEIC) gehen auch.",
+    "Kontor schneidet jede Seite sofort zu und richtet sie gerade. „automatisch zugeschnitten“ heißt: nichts zu tun.",
+    "„Ecken prüfen“ (gelb): Kontor war sich nicht sicher. Tippe die Seite an und zieh die vier Punkte auf die Ecken des Blatts, dann „Zuschneiden“. „Ganzes Foto“ nimmt das Bild ohne Zuschnitt.",
+    "„Verbessert“ gleicht Schatten aus und macht das Papier weiß, gut zum Lesen. „Original“ lässt die Farben, wie sie sind. Du kannst das je Seite umschalten.",
+    "Mit den Pfeilen änderst du die Reihenfolge, der Papierkorb löscht eine Seite.",
+    "„Fertig: PDF erstellen“ macht aus allen Seiten eine PDF und legt sie in Paperless ab. Paperless erkennt den Text, danach liest Kontor die Angaben.",
+    "Deine Fotos bleiben gespeichert, bis der Vertrag angelegt oder der Abgleich übernommen ist. „Verwerfen“ löscht sie sofort.",
+  ],
+};
+
 export const FIRST_STEPS: { title: string; text: string; route?: string }[] = [
   {
     title: "Übersicht ansehen",
@@ -31,7 +46,7 @@ export const FIRST_STEPS: { title: string; text: string; route?: string }[] = [
   },
   {
     title: "Einen neuen Vertrag aus einem PDF anlegen",
-    text: "„Verträge → Aus Dokument anlegen“: PDF hochladen, Kontor liest die Angaben, du prüfst und legst den Vertrag an. Das ist der schnellste Weg.",
+    text: "„Verträge → Aus Dokument anlegen“: Vertrag mit dem Handy scannen oder PDF hochladen, Kontor liest die Angaben, du prüfst und legst den Vertrag an. Das ist der schnellste Weg.",
     route: "/vertraege/aus-dokument",
   },
   {
@@ -175,10 +190,11 @@ export const TOPICS: HelpTopic[] = [
           "Preise: der Preisverlauf. Eine Erhöhung trägst du als neuen Preis mit Datum ein; der alte bleibt sichtbar.",
           "Termine: Kündigungstag und eigene Termine wie TÜV, Wartung oder Ende einer Preisgarantie.",
           "Verlauf: wer wann was geändert hat.",
-          "Dokumente: PDFs hochladen oder aus Paperless verknüpfen. „Mit Vertrag abgleichen“ liest das Dokument und zeigt, wo es von den Angaben in Kontor abweicht.",
+          "Dokumente: mit der Kamera scannen, PDFs hochladen oder aus Paperless verknüpfen. Ein Scan wird abgeglichen, sobald Paperless ihn verarbeitet hat. „Mit Vertrag abgleichen“ liest das Dokument und zeigt, wo es von den Angaben in Kontor abweicht.",
           "Tarifvergleich: Hermes sucht im Web zwei bis drei günstigere Tarife mit Quelle. Vorher siehst du genau, welche Angaben Kontor schickt (Vertragsart, PLZ, Verbrauch, Preis; kein Name, keine Vertragsnummer). Bei Strom und Gas ohne Zählerstände in Kontor trägst du den Jahresverbrauch von der letzten Abrechnung ein. Eine Suche dauert etwa fünf Minuten und kostet über Claude einige Dollar, deshalb startet sie nur auf Knopfdruck und nur durch Verwalter. Das Ergebnis ist Recherche, kein Angebot: vor einem Wechsel beim Anbieter prüfen.",
         ],
       },
+      SCAN_SECTION,
       {
         heading: "Kündigen",
         points: [
@@ -225,11 +241,12 @@ export const TOPICS: HelpTopic[] = [
     key: "intake",
     title: "Vertrag aus Dokument anlegen",
     route: "/vertraege/aus-dokument",
-    summary: "PDF hochladen, Kontor liest die Angaben, du prüfst und legst an.",
+    summary: "Scannen oder PDF hochladen, Kontor liest die Angaben, du prüfst und legst an.",
     sections: [
       {
         heading: "Dokument in den Eingang",
         points: [
+          "„Mit der Kamera scannen“: siehe unten. Das fertige PDF landet hier im Eingang.",
           "„Hochladen“: PDF oder Foto. Es wird mit dem Tag „Vertrag“ in Paperless abgelegt.",
           "„Aus Paperless wählen“: Suche nach Dokumenten, die schon im Archiv liegen.",
           "Dokumente, die in Paperless den Tag „vertrag-neu“ haben, erscheinen unter „In Paperless markiert“. „In den Eingang“ holt sie herüber.",
@@ -246,6 +263,7 @@ export const TOPICS: HelpTopic[] = [
           "„Vertrag anlegen“ öffnet danach den neuen Vertrag. Was fehlt, ergänzt du dort.",
         ],
       },
+      SCAN_SECTION,
     ],
   },
   {

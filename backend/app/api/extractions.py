@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.api.contracts import Context
 from app.api.deps import CurrentUser, DbSession
 from app.api.documents import Paperless, document_access
+from app.api.scans import discard_photos
 from app.config import get_settings
 from app.db import SessionLocal
 from app.integrations.llm import Extractor
@@ -224,6 +225,7 @@ def apply_extraction(extraction_id: uuid.UUID, data: ApplyIn, user: CurrentUser,
         )
     except service.ApplyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    discard_photos(db, extraction.document_id)
     db.commit()
     db.refresh(contract)
     return ApplyOut(changed=changed, extraction=_out(db, extraction, contract))

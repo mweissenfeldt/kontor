@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -349,6 +350,61 @@ class Document(IdMixin, TimestampMixin, HouseholdMixin, Base):
     uploaded_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user_account.id", ondelete="SET NULL")
     )
+
+
+class ScanBatch(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    """Photos of one paper document, scanned page by page (see app/api/scans.py).
+
+    Open while `document_id` is empty. Finishing builds the PDF, hands it to
+    Paperless and links the new document; the photos stay until the contract is
+    confirmed (intake: contract created; contract: reading applied).
+    """
+
+    __tablename__ = "scan_batch"
+
+    # Empty: the finished document goes to the intake ("Aus Dokument anlegen").
+    contract_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("contract.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[DocumentRole] = mapped_column(str_enum(DocumentRole))
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_account.id", ondelete="SET NULL")
+    )
+    pages: Mapped[list["ScanPage"]] = relationship(
+        back_populates="batch",
+        order_by="ScanPage.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class ScanPage(IdMixin, TimestampMixin, HouseholdMixin, Base):
+    """One photographed page: the original photo and the cropped result."""
+
+    __tablename__ = "scan_page"
+
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("scan_batch.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    filename: Mapped[str | None] = mapped_column(String(200))
+    content_type: Mapped[str] = mapped_column(String(50))
+    # Images are loaded only when asked for (deferred), lists stay light.
+    original: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    preview: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    result: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    # Corners of the sheet, normalised 0..1: [[x, y] x 4], TL, TR, BR, BL.
+    detected_corners: Mapped[list] = mapped_column(JSONB)
+    confidence: Mapped[Decimal] = mapped_column(Numeric(4, 3))
+    # Applied crop; empty = whole photo (detection unsure and not yet adjusted).
+    corners: Mapped[list | None] = mapped_column(JSONB)
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)
+    enhanced: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    batch: Mapped[ScanBatch] = relationship(back_populates="pages")
 
 
 class MeterReading(IdMixin, HouseholdMixin, Base):

@@ -21,6 +21,7 @@ from app.api import (
     optimizations,
     payments,
     planning,
+    scans,
     tariffs,
     tax,
     users,
@@ -57,6 +58,7 @@ app.include_router(views.router)
 app.include_router(documents.router)
 app.include_router(extractions.router)
 app.include_router(intake.router)
+app.include_router(scans.router)
 app.include_router(integrations.router)
 app.include_router(payments.router)
 app.include_router(banking.router)
