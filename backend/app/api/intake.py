@@ -23,6 +23,7 @@ from app.api.documents import (
     Paperless,
     document_access,
 )
+from app.api.scans import discard_photos
 from app.domain import extraction as ex
 from app.integrations.paperless import PaperlessError
 from app.models import ContractType, Document, Extraction, PricePeriod, Role, User
@@ -345,6 +346,7 @@ def create_contract(document_id: uuid.UUID, data: CreateIn, user: CurrentUser, d
             )
         )
     document.contract_id = contract.id
+    discard_photos(db, document.id)
     extraction.accepted_by_id = user.id
     extraction.accepted_at = datetime.now(UTC)
     svc.sync_calculated_deadline(db, contract, ctx.today)

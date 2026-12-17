@@ -29,6 +29,8 @@ from app.models.contracts import (
     PricePeriod,
     Provider,
     SavedView,
+    ScanBatch,
+    ScanPage,
     SyncJob,
     TariffSearch,
 )
@@ -58,6 +60,8 @@ __all__ = [
     "PricePeriod",
     "Provider",
     "RecoveryCode",
+    "ScanBatch",
+    "ScanPage",
     "SavedView",
     "SyncJob",
     "Role",

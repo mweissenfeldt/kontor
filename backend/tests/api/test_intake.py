@@ -273,3 +273,42 @@ def test_create_fills_only_empty_provider_fields(client, db, env):
     db.refresh(provider)
     assert provider.email == "alt@nma.example"  # kept: Stammdaten are not overwritten here
     assert provider.creditor_id == "DE98ZZZ09999999999"
+
+
+def test_scan_photos_are_removed_once_the_contract_exists(client, db, env, admin):
+    from app.models import ScanBatch, ScanPage
+
+    _, models = env
+    models.append(FakeExtractor("ollama:test", ANSWER))
+    doc = client.post("/api/intake/link", json={"paperless_id": 41}).json()
+    # As if the document came from a scan whose photos are still kept.
+    batch = ScanBatch(
+        household_id=admin.household_id,
+        role="contract",
+        document_id=doc["id"],
+        created_by_id=admin.id,
+    )
+    batch.pages.append(
+        ScanPage(
+            household_id=admin.household_id,
+            position=0,
+            content_type="image/jpeg",
+            original=b"x",
+            preview=b"x",
+            result=b"x",
+            detected_corners=[],
+            confidence=0,
+        )
+    )
+    db.add(batch)
+    db.commit()
+    client.post(f"/api/documents/{doc['id']}/extractions")
+    extraction = client.get(f"/api/documents/{doc['id']}/extractions/latest").json()
+    res = client.post(
+        f"/api/intake/{doc['id']}/contract",
+        json={"extraction_id": extraction["id"], "title": "Leasing", "keys": []},
+    )
+    assert res.status_code == 201, res.text
+    db.expire_all()
+    assert db.query(ScanBatch).count() == 0
+    assert db.query(ScanPage).count() == 0
